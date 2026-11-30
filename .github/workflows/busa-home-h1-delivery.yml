@@ -1,4 +1,4 @@
-name: Export verified HOME H1 installation files
+name: Export verified HOME H2 installation files
 on:
   push:
     branches: [delivery/busa-home-h1-20261130]
@@ -16,13 +16,19 @@ jobs:
         with:
           name: BUSA_SCREEN_CLEAN1_HW2_3.0.0
           path: .delivery-input/display
-          run-id: 46435083598
+          run-id: 46443965747
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
           name: BUSA_ESP32_AI_1v_IR1
           path: .delivery-input/main
-          run-id: 46435083598
+          run-id: 46443965747
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: BUSA_ESP32_AI_1v_IR1
+          path: .delivery-input/recovery
+          run-id: 45958641927
           github-token: ${{ github.token }}
       - name: Verify and export existing binaries without compiling
         run: |
@@ -30,13 +36,13 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import hashlib, shutil, struct, zipfile
-          source='12327c95bc6a1ba16da1db70265b8ca55af39126'
-          dest=Path('delivery/HOME_H1_20261130');dest.mkdir(parents=True,exist_ok=True)
+          source='d4be4fba08cf605dec9c43054d6cece1b8b81354'
+          dest=Path('delivery/HOME_H2_20261130');dest.mkdir(parents=True,exist_ok=True)
           expected={
             'MAIN_USB_MERGED.bin':(2512352,'dd3b04e40e911656c399a4d3e0c698c84ee3db7a2938eb5d9a602a451e7c2ddf'),
             'MAIN_OTA.bin':(2446816,'33ece8a7d4fb4d9ff04cbaeea024fcfd7cb17e206d3c9ba7052ed63beb22e239'),
-            'DISPLAY_USB_MERGED.bin':(1168656,'5751182850e04e4010d107d5e82111d18d5177bbf5cc9907bcf472557801418c'),
-            'DISPLAY_OTA.bin':(1103120,'120f005188d66604f99e5b41737af98a2d3b3df0d71d4d5eea08e0a9b5c85554')}
+            'DISPLAY_USB_MERGED.bin':(1168656,'22e46477d704cbd80390aa2a772056c67b1e22686da308d359f4981b1e194408'),
+            'DISPLAY_OTA.bin':(1103120,'b86d2ad0a2a49c2aae30bbbbdab7d1866807641a40851487ae8aaf89dff02bfa')}
           checks=[]
           for board in ('main','display'):
               folder=Path('.delivery-input')/board
@@ -50,18 +56,30 @@ jobs:
               assert (folder/(board.upper()+'_USB_MERGED.bin')).read_bytes()[0x10000:]==(folder/(board.upper()+'_OTA.bin')).read_bytes()
           (dest/'SHA256SUMS.txt').write_text('\n'.join(checks)+'\n')
           (dest/'SOURCE_COMMIT.txt').write_text(source+'\n')
-          (dest/'INSTALL_RU.txt').write_text('БУСА-1М №001. HOME H1. UART 1152000 бод.\n\nДля обновления по Wi-Fi с iPhone использовать отдельные файлы:\nDISPLAY_OTA.bin — обновление GUITION в веб-интерфейсе MAIN.\nMAIN_OTA.bin — обновление MAIN. MAIN идентичен предыдущему комплекту.\nUSB_MERGED.bin через OTA не загружать.\nUSB_MERGED предназначены для соответствующей платы, адрес записи 0x0.\nUSB-запись затрагивает область настроек NVS; для сохранения настроек предпочтительна OTA.\nСборка 46435083598; SHA256SUMS.txt проверен при упаковке.\nНа физическом устройстве эта версия ещё не проверена. Android исключён, пункт 0.6 отменён владельцем.\n')
-          with zipfile.ZipFile(dest/'BUSA_HOME_H1_4BIN.zip','w',zipfile.ZIP_DEFLATED) as z:
+          (dest/'INSTALL_RU.txt').write_text('БУСА-1М №001. HOME H2. UART 1152000 бод.\n\nДля обновления по Wi-Fi с iPhone использовать отдельные файлы:\nDISPLAY_OTA.bin — обновление GUITION в веб-интерфейсе MAIN.\nMAIN_OTA.bin — обновление MAIN. MAIN идентичен предыдущему комплекту.\nUSB_MERGED.bin через OTA не загружать.\nUSB_MERGED предназначены для соответствующей платы, адрес записи 0x0.\nUSB-запись затрагивает область настроек NVS; для сохранения настроек предпочтительна OTA.\nСборка 46443965747; SHA256SUMS.txt проверен при упаковке.\nНа физическом устройстве эта версия ещё не проверена. Android исключён, пункт 0.6 отменён владельцем.\n')
+          with zipfile.ZipFile(dest/'BUSA_HOME_H2_4BIN.zip','w',zipfile.ZIP_DEFLATED) as z:
               for p in sorted(dest.iterdir()):
                   if p.suffix!='.zip':z.write(p,p.name)
-          with zipfile.ZipFile(dest/'BUSA_HOME_H1_4BIN.zip') as z:assert z.testzip() is None
-          print('PASS four exact CI binaries, source SHA, ESP32-S3 headers, matching USB/OTA and package CRC')
+          with zipfile.ZipFile(dest/'BUSA_HOME_H2_4BIN.zip') as z:assert z.testzip() is None
+          legacy=Path('.delivery-input/recovery')
+          assert (legacy/'SOURCE_COMMIT.txt').read_text().strip()=='6383582a9af463ab5b25ff35841cdd5ff9781203'
+          data=(legacy/'MAIN_OTA.bin').read_bytes()
+          digest='b1fe37fbb8935ec485a64c13334338480a4fdf992eee01907214e8ab85d0aeb0'
+          assert len(data)==2446816 and hashlib.sha256(data).hexdigest()==digest
+          assert data[0]==0xe9 and struct.unpack_from('<H',data,12)[0]==9
+          recovery=Path('delivery/RECOVERY_115200_20261130');recovery.mkdir(parents=True,exist_ok=True)
+          (recovery/'MAIN_RESTORE_115200_OTA.bin').write_bytes(data)
+          (recovery/'SHA256SUMS.txt').write_text(digest+'  MAIN_RESTORE_115200_OTA.bin\n')
+          (recovery/'SOURCE_COMMIT.txt').write_text('6383582a9af463ab5b25ff35841cdd5ff9781203\n')
+          (recovery/'README_RU.txt').write_text('Только диагностический возврат MAIN к UART 115200. Перед установкой требуется согласие владельца: штатная скорость проекта 1152000. Файл из успешной сборки 45958641927, не новая компиляция. После восстановления связи проверить display_diagnostics. Не пытаться обновить GUITION 1152000 через MAIN 115200 без согласованной процедуры перехода: GUITION имеет 30-секундную проверку связи и откат.\n')
+          assert b'BUSA-DISPLAY-N4R8-OTA1-I5-P2-H2-N5-HW2' in (dest/'DISPLAY_OTA.bin').read_bytes()
+          print('PASS H2 files and separately verified legacy MAIN 115200 recovery candidate')
           PY
       - name: Store installation files on delivery branch
         run: |
           set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add delivery/HOME_H1_20261130
-          git commit -m 'Deliver verified HOME H1 USB and OTA files from run 46435083598'
+          git add delivery/HOME_H2_20261130 delivery/RECOVERY_115200_20261130
+          git commit -m 'Deliver verified HOME H2 USB and OTA files from run 46443965747'
           git push origin HEAD:delivery/busa-home-h1-20261130
