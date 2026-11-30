@@ -58,6 +58,7 @@ struct UiTest {
     lv_obj_t *touchModal_=nullptr,*touchTitle_=nullptr,*touchEditor_=nullptr,*keyboard_=nullptr;
     static void keyboardEvent(lv_event_t*){}
     lv_img_dsc_t navArt_[6]{};lv_obj_t* navButtons_[6]={};
+    lv_obj_t *clock_=nullptr,*statusDots_[3]={};
     std::vector<lv_obj_t*> controls;
     bool sectionEntered_=false;int page_=0;
     static void event(lv_event_t*){} static void textFocus(lv_event_t*){}
@@ -261,6 +262,26 @@ checks=r'''
         }
         std::puts("PASS native LVGL graph pages, distinct series, larger plot, axis geometry, unobtrusive status and trace width");
     }
+    void verifyHeader(){
+        init();auto* root=lv_scr_act();buildHeader(root);lv_obj_update_layout(root);
+        auto* top=lv_obj_get_child(root,lv_obj_get_child_cnt(root)-1);
+        auto* frame=lv_obj_get_child(top,0);
+        assert(lv_obj_get_child_cnt(top)==8);
+        assert(lv_obj_get_style_border_width(frame,0)==1);
+        assert(lv_obj_get_style_radius(frame,0)==6);
+        assert(lv_obj_get_style_bg_color(frame,0).full==color(theme_==2?0x09243c:surface()).full);
+        assert(lv_obj_get_style_border_color(frame,0).full==color(theme_==2?0x267d9e:line()).full);
+        lv_area_t bounds;lv_obj_get_coords(frame,&bounds);
+        assert(bounds.x1==2&&bounds.x2==477&&bounds.y1==1&&bounds.y2==28);
+        lv_label_set_text(clock_,"30.11.2026 22:39");lv_obj_update_layout(root);
+        for(unsigned i=1;i<8;++i){
+            auto* item=lv_obj_get_child(top,i);lv_area_t a;lv_obj_get_coords(item,&a);
+            assert(a.x1>bounds.x1&&a.x2<bounds.x2&&a.y1>bounds.y1&&a.y2<bounds.y2);
+            if(i==3||i==4)labelFits(item);
+            if(i>=5){assert(lv_obj_get_parent(statusDots_[i-5])==item);labelFits(lv_obj_get_child(item,1));}
+        }
+        std::puts("PASS framed header: title, clock, dividers and three status indicators inside 480x30");
+    }
     void verifyNavigation(){
         init();buildNavigation(lv_scr_act());lv_obj_update_layout(nav_);
         for(int i=0;i<6;++i){
@@ -367,7 +388,7 @@ int main(){
         assert(!ui.fields_[0]&&!ui.fields_[1]&&ui.fields_[2]);
         ui.geometryExpanded_=true;ui.init();ui.calculator();ui.verify();
         assert(ui.fields_[0]&&ui.fields_[1]&&ui.fields_[2]);
-        ui.init();ui.resultLabel_=nullptr;ui.temperatures();ui.verify();ui.verifyKeyboard();ui.verifyNavigation();ui.verifyHomeTemperatures();ui.verifyWater();ui.verifyGraphs();
+        ui.init();ui.resultLabel_=nullptr;ui.temperatures();ui.verify();ui.verifyKeyboard();ui.verifyNavigation();ui.verifyHeader();ui.verifyHomeTemperatures();ui.verifyWater();ui.verifyGraphs();
     }
     ui.theme_=1;assert(ui.paper()==0x080808&&ui.surface()==0x202020);
     ui.theme_=2;assert(ui.paper()==0x001125&&ui.surface()==0x0d2430);

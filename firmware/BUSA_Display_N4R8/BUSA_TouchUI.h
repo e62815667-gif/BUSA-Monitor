@@ -352,10 +352,21 @@ private:
             auto* l=lv_obj_get_child(b,0);lv_obj_set_style_text_font(l,lv_txt_get_width(titles[i],strlen(titles[i]),&busa_font_nav,0,LV_TEXT_FLAG_NONE)>70?&busa_font_nav_fit:&busa_font_nav,0);lv_obj_set_style_text_letter_space(l,0,0);lv_obj_set_width(l,70);lv_label_set_long_mode(l,LV_LABEL_LONG_CLIP);lv_obj_align(l,LV_ALIGN_BOTTOM_MID,0,0);
             navIcon(b,i);navButtons_[i]=b;}
     }
-    void build(){
-        cancelKeyEdit(false);keyCount_=0;keyFocus_=-1;
-        auto* root=lv_scr_act();homeArt_=nullptr;calcNotes_=nullptr;touchModal_=nullptr;touchTitle_=nullptr;keyboard_=nullptr;touchEditor_=nullptr;touchTarget_=nullptr;lv_obj_clean(root);rootStyle(root);lv_obj_clear_flag(root,LV_OBJ_FLAG_SCROLLABLE);
+    void buildHeader(lv_obj_t* root){
         auto* top=plain(root,WIDTH,TOP);lv_obj_set_pos(top,0,0);
+        auto* frame=plain(top,WIDTH-4,TOP-2);lv_obj_set_pos(frame,2,1);
+        lv_obj_clear_flag(frame,LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_radius(frame,6,0);
+        lv_obj_set_style_bg_opa(frame,LV_OPA_COVER,0);
+        lv_obj_set_style_bg_color(frame,color(theme_==2?0x09243c:surface()),0);
+        lv_obj_set_style_border_width(frame,1,0);
+        lv_obj_set_style_border_color(frame,color(theme_==2?0x267d9e:line()),0);
+        for(int x:{122,270}){
+            auto* separator=plain(top,1,16);lv_obj_set_pos(separator,x,7);
+            lv_obj_set_style_bg_color(separator,color(line()),0);
+            lv_obj_set_style_bg_opa(separator,LV_OPA_COVER,0);
+            lv_obj_clear_flag(separator,LV_OBJ_FLAG_CLICKABLE);
+        }
         auto* title=at(top,"BUSA MONITOR",6,5,&busa_font);lv_obj_set_width(title,116);
         clock_=at(top,"—",124,5,&busa_font);lv_obj_set_width(clock_,146);
         lv_label_set_long_mode(clock_,LV_LABEL_LONG_DOT);
@@ -365,6 +376,11 @@ private:
             statusDots_[i]=plain(p,5,5);lv_obj_set_style_radius(statusDots_[i],LV_RADIUS_CIRCLE,0);lv_obj_set_style_bg_opa(statusDots_[i],LV_OPA_COVER,0);lv_obj_set_pos(statusDots_[i],6,7);
             auto* pillLabel=at(p,names[i],15,2,&busa_font_small);
             lv_obj_set_width(pillLabel,46);lv_obj_set_style_text_align(pillLabel,LV_TEXT_ALIGN_CENTER,0);}
+    }
+    void build(){
+        cancelKeyEdit(false);keyCount_=0;keyFocus_=-1;
+        auto* root=lv_scr_act();homeArt_=nullptr;calcNotes_=nullptr;touchModal_=nullptr;touchTitle_=nullptr;keyboard_=nullptr;touchEditor_=nullptr;touchTarget_=nullptr;lv_obj_clean(root);rootStyle(root);lv_obj_clear_flag(root,LV_OBJ_FLAG_SCROLLABLE);
+        buildHeader(root);
         body_=lv_obj_create(root);lv_obj_set_pos(body_,0,TOP);lv_obj_set_size(body_,WIDTH,HEIGHT-TOP-NAV);
         lv_obj_set_style_bg_color(body_,color(paper()),0);lv_obj_set_style_border_width(body_,0,0);lv_obj_set_style_radius(body_,0,0);
         lv_obj_set_style_pad_all(body_,PAD,0);lv_obj_set_style_pad_row(body_,GAP,0);lv_obj_set_flex_flow(body_,LV_FLEX_FLOW_COLUMN);
