@@ -9,12 +9,12 @@ nums=dict((k,int(v)) for k,v in re.findall(r'\b(TOP|NAV|PAD|GAP|SCENE|METRICS|RE
 assert nums['TOP']+nums['NAV']+2*nums['PAD']+nums['SCENE']==272
 assert 'lv_img_set_antialias(im,true)' in home
 assert 'homeArt_=plain(lv_scr_act(),BUSA_ASSET_W,BUSA_ASSET_H)' in home, 'full size art must be independent of clipped scene'
-assert 'lv_obj_set_pos(homeArt_,(WIDTH-BUSA_ASSET_W)/2,HEIGHT-NAV-BUSA_ASSET_H-2)' in home, 'approved image is centered within the screen'
+assert 'lv_obj_set_pos(homeArt_,(WIDTH-BUSA_ASSET_W)/2,HEIGHT-NAV-BUSA_ASSET_H)' in home, 'approved image is centered within the screen'
 assert 'lv_obj_move_foreground(touchModal_)' in home, 'modal must stay above image'
 assert 'if(homeArt_){lv_obj_del(homeArt_);homeArt_=nullptr;}' in u, 'art must not leak across pages'
 assert nums['SCENE']==192
-assert 'plain(scene,118,44)' in u
-assert 'const int xs[]={4,4,352,352},ys[]={46,2,46,2}' in u
+assert 'plain(scene,118,46)' in u
+assert 'const int xs[]={4,4,352,352},ys[]={48,2,48,2}' in u
 assert 'lv_obj_set_pos(homeAlarm_,184,0)' in home
 assert 'live_[0]=at(scene,"—",7,172,&busa_font)' in home
 assert 'live_[1]=at(scene,"—",347,172,&busa_font)' in home

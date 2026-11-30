@@ -360,7 +360,7 @@ private:
         clock_=at(top,"—",124,5,&busa_font);lv_obj_set_width(clock_,146);
         lv_label_set_long_mode(clock_,LV_LABEL_LONG_DOT);
         lv_obj_set_style_text_color(clock_,color(muted()),0);
-        for(int i=0;i<3;++i){static const char* names[]={"Wi-Fi","Google","ESP32"};auto* p=plain(top,65,20);lv_obj_set_pos(p,273+i*68,5);
+        for(int i=0;i<3;++i){static const char* names[]={"Wi-Fi","Google","ESP32"};auto* p=plain(top,65,22);lv_obj_set_pos(p,273+i*68,5);
             lv_obj_set_style_radius(p,9,0);lv_obj_set_style_border_width(p,1,0);lv_obj_set_style_border_color(p,color(line()),0);
             statusDots_[i]=plain(p,5,5);lv_obj_set_style_radius(statusDots_[i],LV_RADIUS_CIRCLE,0);lv_obj_set_style_bg_opa(statusDots_[i],LV_OPA_COVER,0);lv_obj_set_pos(statusDots_[i],6,7);
             auto* pillLabel=at(p,names[i],15,2,&busa_font_small);
@@ -394,9 +394,9 @@ private:
     }
     // Approved DESIGN-003: no separate bottom relay bar; statuses are visual only.
     void homeTemperatures(lv_obj_t* scene){
-        static const int xs[]={4,4,352,352},ys[]={46,2,46,2};
+        static const int xs[]={4,4,352,352},ys[]={48,2,48,2};
         for(int i=0;i<4;++i){
-            auto* frame=homeTempFrames_[i]=plain(scene,118,44);
+            auto* frame=homeTempFrames_[i]=plain(scene,118,46);
             lv_obj_set_pos(frame,xs[i],ys[i]);
             lv_obj_set_style_radius(frame,5,0);
             lv_obj_set_style_bg_opa(frame,LV_OPA_TRANSP,0);
@@ -416,7 +416,7 @@ private:
     void home(){
         auto* scene=plain(body_,LV_PCT(100),SCENE);
         homeArt_=plain(lv_scr_act(),BUSA_ASSET_W,BUSA_ASSET_H);
-        lv_obj_set_pos(homeArt_,(WIDTH-BUSA_ASSET_W)/2,HEIGHT-NAV-BUSA_ASSET_H-2);
+        lv_obj_set_pos(homeArt_,(WIDTH-BUSA_ASSET_W)/2,HEIGHT-NAV-BUSA_ASSET_H);
         lv_obj_clear_flag(homeArt_,LV_OBJ_FLAG_CLICKABLE);
         lv_obj_move_foreground(touchModal_);
         auto* center=homeArt_;
@@ -429,7 +429,7 @@ private:
         homeTemperatures(scene);
         live_[0]=at(scene,"—",7,172,&busa_font);
         lv_obj_set_width(live_[0],118);
-        homeAlarm_=plain(scene,106,17);
+        homeAlarm_=plain(scene,106,19);
         lv_obj_set_pos(homeAlarm_,184,0);
         lv_obj_set_style_radius(homeAlarm_,4,0);
         lv_obj_set_style_bg_opa(homeAlarm_,LV_OPA_TRANSP,0);
@@ -445,9 +445,9 @@ private:
         lv_obj_set_style_text_align(live_[1],LV_TEXT_ALIGN_RIGHT,0);
         static const char* names[]={"Расход","Объём","Отбор","Собрано"};
         for(int i=0;i<4;++i){
-            const int x=i<2?7:352,y=91+(i%2)*37;
+            const int x=i<2?7:352,y=95+(i%2)*37;
             auto* caption=at(scene,names[i],x,y,&busa_font_small);
-            live_[8+i]=at(scene,"—",x,y+15,&busa_font);
+            live_[8+i]=at(scene,"—",x,y+18,&busa_font);
             for(auto* item:{caption,live_[8+i]}){
                 lv_obj_set_width(item,115);
                 lv_obj_set_style_text_align(item,i<2?LV_TEXT_ALIGN_LEFT:LV_TEXT_ALIGN_RIGHT,0);

@@ -4,8 +4,8 @@ r=Path(__file__).resolve().parents[1]
 u=(r/'firmware/BUSA_Display_N4R8/BUSA_TouchUI.h').read_text()
 home=u[u.index('    void home(){'):u.index('    void temperatures(){')]
 assert 'static const char* names[]={"Расход","Объём","Отбор","Собрано"}' in home
-assert 'live_[8+i]=at(scene,"—",x,y+15,&busa_font)' in home
-assert 'const int x=i<2?7:352,y=91+(i%2)*37' in home
+assert 'live_[8+i]=at(scene,"—",x,y+18,&busa_font)' in home
+assert 'const int x=i<2?7:352,y=95+(i%2)*37' in home
 assert 'lv_obj_set_style_text_align(item,i<2?LV_TEXT_ALIGN_LEFT:LV_TEXT_ALIGN_RIGHT,0)' in home
 assert all(f'metric(live_[{i}]' in u for i in range(8,12)), 'four live metric readings required'
 assert 'live_[11]=at(scene' not in home
