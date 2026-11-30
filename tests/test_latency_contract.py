@@ -52,6 +52,8 @@ int main(){
     check("BUSA-DISPLAY-N4R8-OTA1-BD2-I4-P3-N6-HW2",true,true,true,true);
     check("BUSA-DISPLAY-N4R8-OTA1-BD2-I5-P4-N6-HW2",true,true,true,true);
     check("BUSA-DISPLAY-N4R8-OTA1-BD2-I4-P4-N6-HW2",true,true,true,true);
+    check("BUSA-DISPLAY-N4R8-OTA1-BD2-I5-P5-N6-HW2",true,true,true,true);
+    check("BUSA-DISPLAY-N4R8-OTA1-BD2-I4-P5-N6-HW2",true,true,true,true);
     check("BUSA-DISPLAY-N4R8-OTA1-BD2-I5-P2-N7-HW2",true,false,false,false);
     check("BUSA-DISPLAY-N4R8-OTA1-BD2-I5-P2",false,false,false,false);
     now=lastDiagnostic+staleMs+1;

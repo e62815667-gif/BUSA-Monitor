@@ -8,6 +8,8 @@ int main(){
  assert(!m.ready()&&m.action(values[0])==none);
  m.start(0xfffffff0);assert(m.capture(values[0],true)==LearnResult::ignored);
  assert(m.capture(values[0],false)==LearnResult::accepted);
+ m.start(200); // Duplicate start must not reset step, accepted codes, or deadline.
+ assert(m.learning()&&m.step()==1&&m.staged()[0]==values[0]);
  assert(m.capture(values[0],false)==LearnResult::duplicate&&m.step()==1);
  for(size_t i=1;i<count;++i)assert(m.capture(values[i],false)==(i+1==count?LearnResult::complete:LearnResult::accepted));
  assert(m.finish(true)&&m.ready());

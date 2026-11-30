@@ -61,7 +61,7 @@ static_assert(BUSA_RESERVED_BUZZER_GPIO!=FLOW_GPIO && BUSA_RESERVED_BUZZER_GPIO!
   BUSA_RESERVED_BUZZER_GPIO!=busa_uart::mainTx && BUSA_RESERVED_BUZZER_GPIO!=busa_uart::mainRx,
   "Buzzer pin conflicts with I2C, UART or flow pins");
 static_assert(FLOW_GPIO==15 && TPIN[0]==16 && TPIN[1]==17 && TPIN[2]==18 && TPIN[3]==21 && BUS_SDA==40 && BUS_SCL==41,"GPIO changed");
-const char VERSION[]="БУСА 1М WiFi 14v9-N16R8-RM-CALC4-WIFI1-UI16-CUBE1-20261121-GEOM1-MOTION1-20261122-YFS401-PPL1-20261123-FLOWSTATE1-20261124-WATERLIVE1-UART2-COLL1-DISPLAYOTA1-P1-20261125-HIST1-LIQCFG1-IR1-FAST1-RESET1-KEY1-FLOWUI1-SOUND30-PERF4-HW2-NAME1-TIME1";
+const char VERSION[]="БУСА 1М WiFi 14v9-N16R8-RM-CALC4-WIFI1-UI16-CUBE1-20261121-GEOM1-MOTION1-20261122-YFS401-PPL1-20261123-FLOWSTATE1-20261124-WATERLIVE1-LEARN1-UART2-COLL1-DISPLAYOTA1-P1-20261125-HIST1-LIQCFG1-IR1-FAST1-RESET1-KEY1-FLOWUI1-SOUND30-PERF4-HW2-NAME1-TIME1";
 // Diagnostic logging targets both the CH343 UART0 and native USB CDC (COM8).
 uint32_t busaBootAt=0,busaSetupDoneMs=0,busaSlowLoops=0,busaMaxLoopMs=0;
 static busa_perf::LoopProfile busaLoopProfile;
@@ -781,6 +781,8 @@ String pairName(int p){
   return "P"+String(p>>4)+"-P"+String(p&15);
 }
 void startKeyLearning(){
+  if(keypadLearning)return; // A repeated Start must preserve the current training.
+  busaKeyScanReset(); // Do not carry a partially scanned navigation key into learning.
   keypadLearning=true;learnStep=0;
   memset(newPairs,255,sizeof(newPairs));
   pendingPair=-1;keyHeld=false;pendingAt=millis();
@@ -859,6 +861,8 @@ bool learnCommitPair(int pair){
     }else{
       learnStep=19;newPairs[19]=255;
       keypadMessage="Матрица не прошла проверку. Повтори Ent";
+      tftDirty=true;
+      return false;
     }
   }else{
     keypadMessage="Далее: "+String(KEY_CAPS[learnStep])+
@@ -984,6 +988,7 @@ void pollKeys(uint32_t now){
       candidatePair=pair;candidateStep=learnStep;candidateAt=now;
     }
   }else if(pair==-2){
+    candidatePair=-1;candidateStep=255; // Never accept a cached pair after an ambiguous sweep.
     rawPair="НЕОДНОЗНАЧНО: проверь кнопку";
   }else{
     rawPair="НЕТ"; // V9 kept stale ambiguous pairs after release
@@ -4087,7 +4092,7 @@ static void busaApi_keypadStart(BusaLocalRequest& server){
     if(irMap.learning()){server.send(409,"text/plain; charset=utf-8","Сначала завершите обучение пульта");return;}
     if(!pcfDetected){server.send(409,"text/plain","PCF8575 not found");return;}
     startKeyLearning();
-    server.send(200,"text/plain; charset=utf-8","Обучение: нажми F1 и отпусти");
+    server.send(200,"text/plain; charset=utf-8",keypadMessage);
 }
 
 static void busaApi_keypadNext(BusaLocalRequest& server){
@@ -4098,16 +4103,12 @@ static void busaApi_keypadNext(BusaLocalRequest& server){
     if(!keypadLearning){
       server.send(409,"text/plain; charset=utf-8","Обучение сейчас не запущено");return;
     }
-    // Try a fresh scan if the key is still held; otherwise use the last pair
-    // observed at the CURRENT step, only within the last 10 seconds.
-    int detected=scanKeyPair(),pair=-1;
-    if(detected>=0)pair=detected;
-    else if(candidatePair>=0&&candidateStep==learnStep &&
-            !elapsed(millis(),candidateAt,10000))pair=candidatePair;
+    // pollKeys owns the sliced scanner. One API call must not advance a
+    // partial sweep or mistake its -3 result for an absent physical key.
+    const int pair=(candidatePair>=0&&candidateStep==learnStep&&
+                    !elapsed(millis(),candidateAt,10000))?candidatePair:-1;
     if(pair<0){
-      keypadMessage=detected==-2?
-        "Несколько линий замкнуты: отпусти другие клавиши":
-        "Сигнала нет: F1 или текущая клавиша не распознана. Повтори нажатие.";
+      keypadMessage="Дождитесь считывания: нажмите текущую клавишу и удерживайте до распознавания.";
       server.send(409,"text/plain; charset=utf-8",keypadMessage);return;
     }
     if(!learnCommitPair(pair)){
@@ -4122,6 +4123,7 @@ static void busaApi_keypadUndo(BusaLocalRequest& server){
     if(!apClient()||server.arg("confirm")!="YES"){server.send(403,"text/plain","Local AP only");return;}
     if(!keypadLearning||learnStep==0){server.send(409,"text/plain","No previous step");return;}
     learnStep--;newPairs[learnStep]=255;
+    busaKeyScanReset();
     pendingPair=-1;keyHeld=false;candidatePair=-1;candidateStep=255;
     keypadMessage="Повтори "+String(KEY_CAPS[learnStep]);
     tftDirty=true;
@@ -4132,6 +4134,7 @@ static void busaApi_keypadCancel(BusaLocalRequest& server){
   const auto apClient=[&server](){return server.local();};
     if(!apClient()||server.arg("confirm")!="YES"){server.send(403,"text/plain","Local AP only");return;}
     keypadLearning=false;learnStep=0;candidatePair=-1;candidateStep=255;
+    busaKeyScanReset();pendingPair=-1;keyHeld=false;
     keypadMessage=keypadReady?"Сохранённая раскладка сохранена":"Обучение отменено";
     tftDirty=true;
     server.send(200,"text/plain; charset=utf-8",keypadMessage);
@@ -4186,6 +4189,7 @@ static void busaApi_screenTest(BusaLocalRequest& server){
 static void busaApi_irStart(BusaLocalRequest& server){
     if(!server.local()||server.arg("confirm")!="YES"){server.send(403,"text/plain","Local AP only");return;}
     if(!busaNvsReady||keypadLearning||otaActive||busa_display_ota::busy()){server.send(409,"text/plain; charset=utf-8","Устройство занято");return;}
+    if(irMap.learning()){server.send(200,"text/plain; charset=utf-8",irMessage);return;}
     irPress.clear();IrReceiver.resume();irMap.start(millis());irMessage="Нажмите кнопку 1 и отпустите";
     server.send(200,"text/plain; charset=utf-8",irMessage);
 }

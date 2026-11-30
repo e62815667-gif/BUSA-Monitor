@@ -63,7 +63,7 @@ public:
         const uint32_t now=millis();lv_tick_inc(now-lastTick_);lastTick_=now;
         if(calibrating_)calibrationPoll();
         if(testOverlay_&&int32_t(now-testUntil_)>=0){lv_obj_del(testOverlay_);testOverlay_=nullptr;}
-        if(!session_.connected()){diagQueuedAction_=0;scanPending_=false;volumeResetPending_=0;keyCursor_.reset();if(touchTarget_)hideKeyboard();if(displaySleeping_){hw_.backlight(true);displaySleeping_=false;}if(keyEdit_||keyConfirm_>=0)cancelKeyEdit(true);}
+        if(!session_.connected()){if(diagQueuedAction_)set(pageStatus_,"Команда не отправлена: нет связи");diagQueuedAction_=0;scanPending_=false;volumeResetPending_=0;keyCursor_.reset();if(touchTarget_)hideKeyboard();if(displaySleeping_){hw_.backlight(true);displaySleeping_=false;}if(keyEdit_||keyConfirm_>=0)cancelKeyEdit(true);}
         int code;String body;
         if(session_.takeApiResult(code,body)){waiting_=false;handleResult(code,body);}
         if(!calibrating_){
@@ -78,6 +78,11 @@ public:
             if(page_==0&&now-lastAnimation_>=33){lastAnimation_=now;animate(now);}
             if(page_==3&&!waiting_&&session_.connected()&&(graphDirty_||now-lastGraph_>=2000))requestGraph();
             if(scanPending_&&!waiting_&&now-lastScan_>=1200&&page_==5&&sub_==1){lastScan_=now;send(ApiRoute::wifiScan,{});}
+            // A user command waiting behind a read is independent of that read's result.
+            // Send it once before issuing another background diagnostics request.
+            if(page_==5&&sub_==6&&diagnosticTab_>=0&&!waiting_&&diagQueuedAction_&&session_.connected()){
+                const int queued=diagQueuedAction_;diagQueuedAction_=0;action(queued);
+            }
             if(page_==5&&sub_==6&&diagnosticTab_>=0&&!waiting_&&!displaySleeping_&&!testOverlay_&&session_.connected()&&
                 (diagReadDue_||(diagnosticTab_<7&&uint32_t(now-lastDiagRead_)>=2000))){
                 diagReadDue_=false;lastDiagRead_=now;send(Route::diagnostics,{{"tab",String(diagnosticTab_)}});
@@ -793,7 +798,7 @@ private:
         if(id>=320&&id<=323){rememberCalc();calcMode_=id-320;render();return;}
         hideKeyboard();
         if((id==200||id==201||id==202||id==222)&&(!formValid_||!session_.connected())){set(pageStatus_,"Нет актуальных настроек. Дождитесь связи.");return;}
-        if(page_==5&&sub_==6&&diagnosticTab_>=0&&waiting_&&pendingRoute_==Route::diagnostics&&pendingGeneration_==viewGeneration_&&
+        if(page_==5&&sub_==6&&diagnosticTab_>=0&&waiting_&&pendingRoute_==Route::diagnostics&&
             ((id>=217&&id<=220)||(id>=430&&id<=434))){
             if(!diagQueuedAction_)diagQueuedAction_=id;
             set(pageStatus_,"Дождитесь ответа…");return;
@@ -872,11 +877,10 @@ private:
             pageContent_=success?body:String("Диагностика недоступна · код ")+code;
             pageText();if(!diagDataAvailable_||!success)set(pageStatus_,success?"":"Нет актуальных данных");
             diagDataAvailable_=success;
-            const int queued=diagQueuedAction_;diagQueuedAction_=0;
-            if(queued&&success&&session_.connected())action(queued);
-            else if(queued)set(pageStatus_,"Повторите команду");
             return;
         }
+        if((pendingRoute_==Route::diagnosticAction||(pendingRoute_>=Route::keypadStart&&pendingRoute_<=Route::keypadCancel))&&
+            code!=200)diagReadDue_=true; // Reconcile state; never blindly repeat a mutation.
         if(code<200||code>=300){if(pendingRoute_==Route::wifiScan){scanPending_=false;networkCount_=0;lv_dropdown_set_options(wifiList_,"Обновите список");}if(pendingRoute_==Route::chartHistory){clearGraph();graphNotice(code==0?"Нет связи":"Ошибка данных графика");return;}set(pageStatus_,code==0?String("Ответ не получен; проверьте состояние"):String("Ошибка ")+code+": "+body.substring(0,100));return;}
         if(pendingRoute_!=Route::chartHistory)set(pageStatus_,"Выполнено");
         if(pendingRoute_==Route::geometryRead&&calcMode_==3){JsonDocument d;if(deserializeJson(d,body)){set(resultLabel_,"Ошибка загрузки размеров");return;}
@@ -884,7 +888,9 @@ private:
             geometryExpanded_=!geometryValid();render();return;}
         if(pendingRoute_==Route::geometrySave&&calcMode_==3){geometryExpanded_=false;render();return;}
         if(pendingRoute_==Route::diagnosticAction||(pendingRoute_>=Route::keypadStart&&pendingRoute_<=Route::keypadCancel)){
-            set(pageStatus_,body);diagReadDue_=true;if(pendingRoute_==Route::keypadStart||pendingRoute_==Route::diagnosticAction)pageOffset_=0;return;
+            set(pageStatus_,body);diagReadDue_=true;
+            if(diagnosticTab_==1){pageContent_=body;pageOffset_=0;pageText();}
+            return;
         }
         if(pendingRoute_==Route::referenceEdit||pendingRoute_==Route::calibrationEdit){set(pageStatus_,body);return;}
         if(pendingRoute_==Route::theme){themeSynced_=true;theme_=requestedTheme_;prefs_.putUChar("theme",theme_);build();return;}

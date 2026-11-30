@@ -25,7 +25,7 @@ enum class LearnResult{ignored,duplicate,accepted,complete};
 class Map{
 public:
  bool load(const uint64_t* p){if(!validMap(p))return false;memcpy(saved_,p,sizeof(saved_));ready_=true;return true;}
- void start(uint32_t now){step_=0;learning_=true;started_=now;memset(staged_,0,sizeof(staged_));}
+ void start(uint32_t now){if(learning_)return;step_=0;learning_=true;started_=now;memset(staged_,0,sizeof(staged_));}
  void cancel(){learning_=false;step_=0;}
  bool expire(uint32_t now){if(learning_&&uint32_t(now-started_)>=learnTimeoutMs){cancel();return true;}return false;}
  LearnResult capture(uint64_t code,bool repeat){
