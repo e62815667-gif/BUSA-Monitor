@@ -16,5 +16,6 @@ assert 'homeReading(live_[8]' in refresh and 'fmt(rate.as<double>()*60)' in refr
 assert 'busa_font_value' in source and 'busa_font_small' in source
 assert 'clock_,page_==0?&busa_font:&busa_font_nav' in source
 assert 'SERIAL_8N1' in (root / 'firmware/BUSA_Display_N4R8/BUSA_DisplaySession.h').read_text()
-assert 'baud=1152000' in (root / 'firmware/common/src/BUSA_DisplayProtocol.h').read_text()
+# Owner authorized the temporary 115200 recovery pair on 30 November.
+assert 'baud=115200' in (root / 'firmware/common/src/BUSA_DisplayProtocol.h').read_text()
 print('PASS approved home stacks, live decimal presentation, header and preserved UART')
