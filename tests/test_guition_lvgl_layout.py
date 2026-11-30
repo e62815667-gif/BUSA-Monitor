@@ -59,6 +59,9 @@ struct UiTest {
     static void keyboardEvent(lv_event_t*){}
     lv_img_dsc_t navArt_[6]{};lv_obj_t* navButtons_[6]={};
     lv_obj_t *clock_=nullptr,*statusDots_[3]={};
+    int diagnosticTab_=-1;bool diagReadDue_=false,diagDataAvailable_=false;
+    unsigned pageLines_=5;lv_obj_t* pageCounter_=nullptr;String pageContent_;
+    void pageText(){set(resultLabel_,pageContent_);}
     std::vector<lv_obj_t*> controls;
     bool sectionEntered_=false;int page_=0;
     static void event(lv_event_t*){} static void textFocus(lv_event_t*){}
@@ -77,7 +80,7 @@ struct InputTest {
     lv_obj_t* fields_[8]={},*wifiList_=nullptr;
     bool displaySleeping_=false,calibrating_=false,waiting_=false,formValid_=true,keyDropdown_=false,sectionEntered_=true;
     int page_=4,sub_=-1,calcMode_=0,volumeResetPending_=0,keyConfirm_=-1,keyFocus_=-1,keyCount_=0,lastTapKey_=-1,tapMode_=0;
-    size_t tapIndex_=0;uint32_t lastTapAt_=0,viewGeneration_=0;uint16_t keyOriginalChoice_=0;
+    int diagnosticTab_=-1;size_t tapIndex_=0;uint32_t lastTapAt_=0,viewGeneration_=0;uint16_t keyOriginalChoice_=0;
     String keyOriginal_;lv_obj_t* calcNotes_=nullptr;unsigned calculates=0;int lastAction=-1;
     void focusStyle(lv_obj_t*,uint8_t){}
     void syncNavFocus(){}
@@ -270,6 +273,26 @@ checks=r'''
         }
         std::puts("PASS native LVGL graph pages, distinct series, larger plot, axis geometry, unobtrusive status and trace width");
     }
+    void verifyDiagnosticViews(){
+        for(int tab=-1;tab<8;++tab){
+            init();diagnosticTab_=tab;diagnosticView();lv_obj_update_layout(body_);
+            for(auto* c:controls){assertFits(c);labelFits(lv_obj_get_child(c,0));}
+            for(unsigned i=0;i<lv_obj_get_child_cnt(body_);++i)assertFits(lv_obj_get_child(body_,i));
+            if(tab<0){
+                assert(controls.size()==8);const char* names[]={"Экран","Клавиатура","Реле","Датчики","Wi-Fi / Google","ESP32","Расходомер"};
+                for(int i=0;i<7;++i)assert(!strcmp(lv_label_get_text(lv_obj_get_child(controls[i+1],0)),names[i]));
+                lv_area_t a,b,c;lv_obj_get_coords(controls[1],&a);lv_obj_get_coords(controls[2],&b);lv_obj_get_coords(controls[3],&c);
+                assert(a.y1==b.y1&&b.y1==c.y1&&a.x2<b.x1&&b.x2<c.x1);
+            }else{
+                assert(resultLabel_&&pageCounter_&&diagReadDue_);
+                String sample;for(unsigned i=0;i<pageLines_;++i){if(i)sample+='\n';sample+="Диагностика: 12345";}
+                lv_label_set_text(resultLabel_,sample.c_str());lv_obj_update_layout(body_);labelFits(resultLabel_);
+                assertFits(pageStatus_);assertFits(pageCounter_);
+                assert(controls.size()==(tab==0?6u:tab==1?9u:tab==5||tab==7?4u:3u));
+            }
+        }
+        std::puts("PASS seven diagnostics tabs, report and native geometry in active theme");
+    }
     void verifyWifiStyle(){
         init();settingsHeader("Wi-Fi");wifiNetworkRow();lv_obj_update_layout(body_);
         assert(controls.size()==2);lv_area_t a,b;lv_obj_get_coords(controls[0],&a);lv_obj_get_coords(controls[1],&b);
@@ -411,7 +434,7 @@ int main(){
         assert(!ui.fields_[0]&&!ui.fields_[1]&&ui.fields_[2]);
         ui.geometryExpanded_=true;ui.init();ui.calculator();ui.verify();
         assert(ui.fields_[0]&&ui.fields_[1]&&ui.fields_[2]);
-        ui.init();ui.resultLabel_=nullptr;ui.temperatures();ui.verify();ui.verifyKeyboard();ui.verifyNavigation();ui.verifyHeader();ui.verifyWifiStyle();ui.verifyHomeTemperatures();ui.verifyWater();ui.verifyGraphs();
+        ui.init();ui.resultLabel_=nullptr;ui.temperatures();ui.verify();ui.verifyKeyboard();ui.verifyNavigation();ui.verifyHeader();ui.verifyWifiStyle();ui.verifyDiagnosticViews();ui.verifyHomeTemperatures();ui.verifyWater();ui.verifyGraphs();
     }
     ui.theme_=1;assert(ui.paper()==0x080808&&ui.surface()==0x202020);
     ui.theme_=2;assert(ui.paper()==0x001125&&ui.surface()==0x0d2430);
@@ -425,7 +448,7 @@ assert (lvgl/'lvgl.h').is_file(),lvgl
 sources=sorted((lvgl/'src').rglob('*.c'))+[sketch/f'{name}.c' for name in ('busa_font','busa_font_small','busa_font_value','busa_font_nav','busa_font_nav_fit')]
 flags=['-DLV_CONF_SKIP','-DLV_MEM_SIZE=98304','-DLV_DITHER_GRADIENT=0','-I'+str(lvgl),'-I'+str(lvgl/'src'),'-I'+str(sketch),'-I'+str(root/'firmware/common/src'),'-I'+str(root/'firmware/BUSA_1M_WIFI_3v_GOOGLE'),'-I'+str(lvgl.parent/'ArduinoJson'/'src')]
 with tempfile.TemporaryDirectory() as tmp:
-    tmp=Path(tmp);cpp=tmp/'layout.cpp';cpp.write_text(prelude+helpers+widgets+between('    void homeTemperatures(', '    void home(){')+status+calc+between('    void graphAxes(', '    void requestGraph(){')+between('    void navIcon(', '    static String text(')+between('    void buildTouchModal(', '    void build(){')+between('    static constexpr int settingsRightWidth', '    void settings(){')+checks.replace('int main(){',input_harness+'\nint main(){'))
+    tmp=Path(tmp);cpp=tmp/'layout.cpp';cpp.write_text(prelude+helpers+widgets+between('    void homeTemperatures(', '    void home(){')+status+calc+between('    void graphAxes(', '    void requestGraph(){')+between('    void navIcon(', '    static String text(')+between('    void buildTouchModal(', '    void build(){')+between('    void pagedResult(', '    static constexpr int settingsRightWidth')+between('    static constexpr int settingsRightWidth', '    void settings(){')+checks.replace('int main(){',input_harness+'\nint main(){'))
     def compile_one(item):
         i,s=item;o=tmp/f'{i}.o';subprocess.run(['gcc','-std=gnu99','-O0',*flags,'-c',str(s),'-o',str(o)],check=True);return str(o)
     with ThreadPoolExecutor(max_workers=2) as pool: objects=list(pool.map(compile_one,enumerate(sources)))

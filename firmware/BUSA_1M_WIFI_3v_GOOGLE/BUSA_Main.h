@@ -34,6 +34,7 @@
 #include <BUSA_KeyEvents.h>
 #include "BUSA_DisplayLink.h"
 #include "BUSA_LocalRequest.h"
+#include "BUSA_DiagnosticView.h"
 #include "BUSA_HttpServer.h"
 #define DECODE_NEC
 #define DECODE_SAMSUNG
@@ -4169,6 +4170,54 @@ static void busaApi_keyReference(BusaLocalRequest& server,bool calibration){
   const int sensor=si[0]-'0';const bool ok=calibration?saveTempOffset(sensor,v):storeTempReference(sensor,field[0]-'0',v);
   server.send(ok?200:500,"text/plain; charset=utf-8",ok?"Сохранено":"Ошибка сохранения");
 }
+static void busaApi_screenPower(BusaLocalRequest& server,const String& action){
+    if(!server.local()){server.send(403,"text/plain; charset=utf-8","Только локальная сеть БУСА");return;}
+    if(!busa_display_link::keypadCapable()){server.send(409,"text/plain; charset=utf-8","Требуется совместимая версия GUITION");return;}
+    if(action=="wake"){wakeTftDisplay();server.send(200,"text/plain; charset=utf-8","Команда: включить экран");}
+    else if(action=="sleep"){darkenTftDisplay();server.send(200,"text/plain; charset=utf-8","Команда: погасить экран");}
+    else server.send(400,"text/plain; charset=utf-8","Неверная команда");
+}
+static void busaApi_screenTest(BusaLocalRequest& server){
+    if(!server.local()||server.arg("confirm")!="YES"){server.send(403,"text/plain","Local only");return;}
+    if(!busa_display_link::keypadCapable()){server.send(409,"text/plain; charset=utf-8","Требуется совместимая версия GUITION");return;}
+    wakeTftDisplay();++busaDisplayTestSeq;
+    server.send(200,"text/plain; charset=utf-8","Команда теста отправлена. Проверь изображение на GUITION.");
+}
+static void busaApi_irStart(BusaLocalRequest& server){
+    if(!server.local()||server.arg("confirm")!="YES"){server.send(403,"text/plain","Local AP only");return;}
+    if(!busaNvsReady||keypadLearning||otaActive||busa_display_ota::busy()){server.send(409,"text/plain; charset=utf-8","Устройство занято");return;}
+    irPress.clear();IrReceiver.resume();irMap.start(millis());irMessage="Нажмите кнопку 1 и отпустите";
+    server.send(200,"text/plain; charset=utf-8",irMessage);
+}
+static void busaApi_irCancel(BusaLocalRequest& server){
+    if(!server.local()||server.arg("confirm")!="YES"){server.send(403,"text/plain","Local AP only");return;}
+    irMap.cancel();irPress.clear();IrReceiver.resume();irMessage="Обучение отменено; прежняя раскладка сохранена";
+    server.send(200,"text/plain; charset=utf-8",irMessage);
+}
+static void busaApi_diagnostics(BusaLocalRequest& server){
+    const String tab=server.arg("tab");
+    if(!server.local()||!server.uart()){server.send(403,"text/plain","Display only");return;}
+    if(tab.length()!=1||tab[0]<'0'||tab[0]>'7'){server.send(400,"text/plain","Invalid diagnostics tab");return;}
+    const unsigned index=unsigned(tab[0]-'0');
+    JsonDocument filter,data;busa_diag::select(filter,index);
+    const String raw=statusJSON();
+    if(filter.overflowed()||deserializeJson(data,raw,DeserializationOption::Filter(filter))||data.overflowed()){
+        server.send(503,"text/plain","Diagnostics unavailable");return;
+    }
+    const std::string text=busa_diag::render(data.as<JsonVariantConst>(),index);
+    if(text.empty()||text.size()>busa_diag::maxText||text.size()>busa_uart::maxPayload-2){server.send(413,"text/plain","Diagnostics size invalid");return;}
+    server.send(200,"text/plain; charset=utf-8",String(text.c_str()));
+}
+static void busaApi_diagnosticAction(BusaLocalRequest& server){
+    if(!server.local()||!server.uart()||server.arg("confirm")!="YES"){server.send(403,"text/plain","Display confirmation required");return;}
+    if(busa_display_ota::busy()){server.send(409,"text/plain","Device busy");return;}
+    const String action=server.arg("action");
+    if(action=="sleep"||action=="wake")busaApi_screenPower(server,action);
+    else if(action=="test")busaApi_screenTest(server);
+    else if(action=="ir_start")busaApi_irStart(server);
+    else if(action=="ir_cancel")busaApi_irCancel(server);
+    else server.send(400,"text/plain","Invalid diagnostics action");
+}
 static void busaDispatchDisplayApi(const busa_uart::ApiRequest& request,int& code,String& body){
     BusaLocalRequest local(request);
     if(!busaNvsReady||otaActive){code=409;body="Device busy";return;}
@@ -4198,6 +4247,8 @@ static void busaDispatchDisplayApi(const busa_uart::ApiRequest& request,int& cod
       case busa_uart::ApiRoute::geometrySave:busaApi_geometrySave(local);break;
       case busa_uart::ApiRoute::referenceEdit:busaApi_keyReference(local,false);break;
       case busa_uart::ApiRoute::calibrationEdit:busaApi_keyReference(local,true);break;
+      case busa_uart::ApiRoute::diagnostics:busaApi_diagnostics(local);break;
+      case busa_uart::ApiRoute::diagnosticAction:busaApi_diagnosticAction(local);break;
       default:code=404;body="Unknown request";return;
     }
     code=local.code();body=local.body();
@@ -4511,18 +4562,10 @@ void setup(){
     server.send(410,"text/plain; charset=utf-8","Профиль GUITION 480×272 фиксирован");
   });
   server.on("/api/tft/screen",HTTP_POST,[]{
-    if(!apClient()){server.send(403,"text/plain; charset=utf-8","Только локальная сеть БУСА");return;}
-    if(!busa_display_link::keypadCapable()){server.send(409,"text/plain; charset=utf-8","Требуется совместимая версия GUITION");return;}
-    String action=server.arg("action");
-    if(action=="wake"){wakeTftDisplay();server.send(200,"text/plain; charset=utf-8","Команда: включить экран");}
-    else if(action=="sleep"){darkenTftDisplay();server.send(200,"text/plain; charset=utf-8","Команда: погасить экран");}
-    else server.send(400,"text/plain; charset=utf-8","Неверная команда");
+    BusaLocalRequest request(server);busaApi_screenPower(request,request.arg("action"));
   });
   server.on("/api/tft/test",HTTP_POST,[]{
-    if(!apClient()||server.arg("confirm")!="YES"){server.send(403,"text/plain","Local only");return;}
-    if(!busa_display_link::keypadCapable()){server.send(409,"text/plain; charset=utf-8","Требуется совместимая версия GUITION");return;}
-    wakeTftDisplay();++busaDisplayTestSeq;
-    server.send(200,"text/plain; charset=utf-8","Команда теста отправлена. Проверь изображение на GUITION.");
+    BusaLocalRequest request(server);busaApi_screenTest(request);
   });
   server.on("/api/tft/theme",HTTP_POST,[]{BusaLocalRequest request(server);busaApi_theme(request);
   });
@@ -4531,15 +4574,10 @@ void setup(){
   server.on("/api/temperature/calibration",HTTP_POST,[]{BusaLocalRequest request(server);busaApi_calibration(request);
   });
   server.on("/api/ir/start",HTTP_POST,[]{
-    if(!apClient()||server.arg("confirm")!="YES"){server.send(403,"text/plain","Local AP only");return;}
-    if(!busaNvsReady||keypadLearning||otaActive||busa_display_ota::busy()){server.send(409,"text/plain; charset=utf-8","Устройство занято");return;}
-    irPress.clear();IrReceiver.resume();irMap.start(millis());irMessage="Нажмите кнопку 1 и отпустите";
-    server.send(200,"text/plain; charset=utf-8",irMessage);
+    BusaLocalRequest request(server);busaApi_irStart(request);
   });
   server.on("/api/ir/cancel",HTTP_POST,[]{
-    if(!apClient()||server.arg("confirm")!="YES"){server.send(403,"text/plain","Local AP only");return;}
-    irMap.cancel();irPress.clear();IrReceiver.resume();irMessage="Обучение отменено; прежняя раскладка сохранена";
-    server.send(200,"text/plain; charset=utf-8",irMessage);
+    BusaLocalRequest request(server);busaApi_irCancel(request);
   });
   server.on("/api/keypad/start",HTTP_POST,[]{BusaLocalRequest request(server);busaApi_keypadStart(request);
   });

@@ -95,6 +95,10 @@ jobs:
           arduino-cli lib install "DallasTemperature@4.0.6"
           arduino-cli lib install "IRremote@4.7.1"
           arduino-cli lib install "ArduinoJson@7.4.3"
+      - name: Verify diagnostics view against pinned ArduinoJson
+        run: |
+          g++ -std=c++11 -I"$HOME/Arduino/libraries/ArduinoJson/src" -Ifirmware/common/src tests/test_diagnostic_view.cpp -o /tmp/busa-diag-view
+          /tmp/busa-diag-view
       - name: Generate Google trust bundle
         run: python3 ci/generate_google_ca.py --output firmware/BUSA_1M_WIFI_3v_GOOGLE/BUSA_GoogleCA.h
       - name: Compile firmware for ESP32-S3 N16R8
@@ -235,7 +239,7 @@ jobs:
           assert data[0]==0xe9 and data[0x10000:0x10000+len(app)]==app
           assert 60000<len(app)<=0x1c0000 and len(data)<=0x1d0000
           major='5' if os.environ['CORE_VERSION']=='3.0.0' else '4'
-          assert ('BUSA-DISPLAY-N4R8-OTA1-BD2-I'+major+'-P3-N6-HW2').encode() in app
+          assert ('BUSA-DISPLAY-N4R8-OTA1-BD2-I'+major+'-P4-N6-HW2').encode() in app
           assert b'[BOOT] FIRST_FRAME OK' in app
           assert b'[BOOT] PSRAM ' in app
           assert b'[BOOT] LCD GEOMETRY ' in app

@@ -40,7 +40,7 @@ struct Harness {
     int keyCount_=0,keyFocus_=-1,page_=0,sub_=-1,requestedTheme_=0,theme_=0,graphKind_=0,calcMode_=0;
     bool sectionEntered_=false,collectionConfig_=false;
     uint32_t viewGeneration_=0;
-    int pageOffset_=0,lastAction=-1,edits=0;
+    int pageOffset_=0,lastAction=-1,edits=0,diagnosticTab_=-1;
     void rememberCalc(){} void pageText(){}
     void beginKeyEdit(const KeyControl&){++edits;}
     void cancelKeyEdit(bool){}
@@ -53,6 +53,10 @@ struct Harness {
         keyCount_=0;keyFocus_=-1;++viewGeneration_;
         if(page_==4){add(320,0,0);add(321,120,0);add(322,0,30);add(323,120,30);add(0,0,65,1);}
         else if(page_==5&&sub_<0){add(400,0,0);add(401,120,0);add(402,0,30);add(403,120,30);}
+        else if(page_==5&&sub_==6){
+            if(diagnosticTab_<0){add(409,240,0);for(int i=0;i<7;++i)add(420+i,(i%3)*120,30+(i/3)*30);}
+            else {add(427,240,0);add(410,0,90);add(411,240,90);if(diagnosticTab_==5)add(428,0,120);}
+        }
         else if(page_==5){add(409,0,0);add(0,0,30,1);}
         else if(page_==1){add(0,0,0,1);add(0,120,0,1);}
 ''' + restore_focus + r'''
@@ -93,6 +97,12 @@ int main(){
     h.key(19);assert(h.sectionEntered_&&h.focusedId()==320); // ENT still enters
     h.key(11);h.key(11);assert(h.focusedId()==0);
     h.key(19);assert(h.edits==1); // ENT activates edit, not a section switch
+    h.action(105);h.sectionEntered_=true;h.action(406);assert(h.sub_==6&&h.diagnosticTab_==-1);
+    for(int i=0;i<7;++i){h.focusAction(420+i);h.key(19);assert(h.diagnosticTab_==i&&h.focusedId()==427);
+        h.key(15);assert(h.sub_==6&&h.diagnosticTab_==-1&&h.focusedId()==420+i);}
+    h.focusAction(425);h.key(19);h.focusAction(428);h.key(19);assert(h.diagnosticTab_==7);
+    h.key(15);assert(h.diagnosticTab_==-1&&h.focusedId()==425);
+    std::puts("PASS all seven diagnostic tabs, report, ENT and ESC hierarchy");
     std::puts("PASS actual navigation dispatch: section selection, direct UP/DOWN entry, all four directions, activate, ESC hierarchy and read-only pages");
 }
 '''

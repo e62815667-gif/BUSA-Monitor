@@ -30,5 +30,5 @@ int main(){
   assert(mc.consume(99,matrix.head(),&e,1,[&](const Event& got){assert(got.code==expected[p]);++delivered;})==Result::applied);
  }
  assert(delivered==19);
- assert(busa_uart::validRoute(22)&&busa_uart::validRoute(23)&&busa_uart::validRoute(24)&&busa_uart::validRoute(25)&&!busa_uart::validRoute(26));
+ assert(busa_uart::validRoute(22)&&busa_uart::validRoute(23)&&busa_uart::validRoute(24)&&busa_uart::validRoute(25)&&busa_uart::validRoute(26)&&busa_uart::validRoute(27)&&!busa_uart::validRoute(28));
 }

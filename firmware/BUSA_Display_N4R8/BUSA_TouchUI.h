@@ -63,7 +63,7 @@ public:
         const uint32_t now=millis();lv_tick_inc(now-lastTick_);lastTick_=now;
         if(calibrating_)calibrationPoll();
         if(testOverlay_&&int32_t(now-testUntil_)>=0){lv_obj_del(testOverlay_);testOverlay_=nullptr;}
-        if(!session_.connected()){scanPending_=false;volumeResetPending_=0;keyCursor_.reset();if(touchTarget_)hideKeyboard();if(displaySleeping_){hw_.backlight(true);displaySleeping_=false;}if(keyEdit_||keyConfirm_>=0)cancelKeyEdit(true);}
+        if(!session_.connected()){diagQueuedAction_=0;scanPending_=false;volumeResetPending_=0;keyCursor_.reset();if(touchTarget_)hideKeyboard();if(displaySleeping_){hw_.backlight(true);displaySleeping_=false;}if(keyEdit_||keyConfirm_>=0)cancelKeyEdit(true);}
         int code;String body;
         if(session_.takeApiResult(code,body)){waiting_=false;handleResult(code,body);}
         if(!calibrating_){
@@ -78,6 +78,10 @@ public:
             if(page_==0&&now-lastAnimation_>=33){lastAnimation_=now;animate(now);}
             if(page_==3&&!waiting_&&session_.connected()&&(graphDirty_||now-lastGraph_>=2000))requestGraph();
             if(scanPending_&&!waiting_&&now-lastScan_>=1200&&page_==5&&sub_==1){lastScan_=now;send(ApiRoute::wifiScan,{});}
+            if(page_==5&&sub_==6&&diagnosticTab_>=0&&!waiting_&&!displaySleeping_&&!testOverlay_&&session_.connected()&&
+                (diagReadDue_||(diagnosticTab_<7&&uint32_t(now-lastDiagRead_)>=2000))){
+                diagReadDue_=false;lastDiagRead_=now;send(Route::diagnostics,{{"tab",String(diagnosticTab_)}});
+            }
         }
         lv_timer_handler();
     }
@@ -386,7 +390,7 @@ private:
         render();
     }
     void render(){
-        cancelKeyEdit(false);keyCount_=0;keyFocus_=-1;volumeResetPending_=0;
+        cancelKeyEdit(false);keyCount_=0;keyFocus_=-1;volumeResetPending_=0;diagQueuedAction_=0;
         if(calcNotes_){lv_obj_del(calcNotes_);calcNotes_=nullptr;}
         hideKeyboard();if(homeArt_){lv_obj_del(homeArt_);homeArt_=nullptr;}lv_obj_clean(body_);++viewGeneration_;formValid_=session_.connected();for(auto& p:fields_)p=nullptr;for(auto& p:live_)p=nullptr;for(auto& p:motion_)p=nullptr;homeAlarm_=nullptr;for(auto& p:homeTempFrames_)p=nullptr;
         wifiList_=nullptr;networkCount_=0;chart_=nullptr;graphNotice_=nullptr;graphUnit_=nullptr;for(auto& p:graphPlots_)p=nullptr;for(auto& s:series_)s=nullptr;for(auto& y:graphY_)for(auto& l:y)l=nullptr;for(auto& l:graphLegend_)l=nullptr;resultLabel_=nullptr;pageStatus_=nullptr;pageCounter_=nullptr;pageContent_="";pageOffset_=0;scanPending_=false;
@@ -675,7 +679,32 @@ private:
             lv_obj_set_style_text_font(list,&busa_font,part);
         }
     }
+    void diagnosticView(){
+        static const char* tabs[]={"Экран","Клавиатура","Реле","Датчики","Wi-Fi / Google","ESP32","Расходомер"};
+        static const char* titles[]={"Экран GUITION","Клавиатура 5×4 / ИК-пульт","Блок реле","Датчики T1–T4","Wi-Fi / Google","ESP32-S3","Расходомер охлаждающей воды","Диагностический отчёт"};
+        if(diagnosticTab_<0){
+            settingsHeader("Диагностика");
+            for(int i=0;i<6;){auto* r=row(body_,26);for(int col=0;col<3;++col,++i)button(r,tabs[i],420+i,156);}
+            button(body_,tabs[6],426);return;
+        }
+        auto* top=row(body_,26);auto* title=smallLabel(top,titles[diagnosticTab_]);lv_obj_set_width(title,291);lv_label_set_long_mode(title,LV_LABEL_LONG_DOT);button(top,"Диагностика",427,settingsRightWidth);
+        if(diagnosticTab_==0){
+            pagedResult(51,3);
+            auto* r=row(body_,26);button(r,"Погасить экран",430,235);button(r,"Разбудить экран",431,235);
+            button(body_,"Тест изображения",432);
+        }else if(diagnosticTab_==1){
+            pagedResult(34,2);
+            auto* r=row(body_,26);button(r,"Начать обучение 20 клавиш",217,235);button(r,"Считать и далее",218,235);
+            auto* b=row(body_,26);button(b,"Назад на шаг",219,235);button(b,"Отмена",220,235);
+            auto* ir=row(body_,26);button(ir,"Обучить пульт — 17 кнопок",433,235);button(ir,"Отменить обучение пульта",434,235);
+        }else if(diagnosticTab_==5||diagnosticTab_==7){
+            pagedResult(85,5);button(body_,diagnosticTab_==5?"Отчёт всех модулей":"Обновить отчёт",diagnosticTab_==5?428:429);
+        }else pagedResult(112,6);
+        pageStatus_=statusLabel(body_,LV_PCT(100),14);
+        pageContent_="Загрузка диагностики…";pageText();diagDataAvailable_=false;diagReadDue_=true;
+    }
     void settings(){
+        if(sub_==6){diagnosticView();return;}
         if(sub_==7)sub_=-1;
         if(sub_<0){label(body_,"НАСТРОЙКИ");static const char* names[]={"Температура","Wi-Fi","Экран","Google","Обновление ПО","Журнал событий","Диагностика","О системе","Отбор и вода"};
             static const int ids[]={400,401,402,403,408,405,406,404,412};
@@ -693,8 +722,6 @@ private:
             button(body_,"Сохранить подключение Google",210);auto* b=row(body_,26);button(b,"Проверить отправку диагностики",211,235);button(b,"Отключить передачу в Google",212,235);}
         else if(sub_==4){for(int i=0;i<5;++i){live_[i]=smallLabel(body_,"—");lv_obj_set_size(live_[i],LV_PCT(100),i==0?60:16);lv_label_set_long_mode(live_[i],LV_LABEL_LONG_WRAP);}}
         else if(sub_==5){button(body_,"Обновить журнал",213);pagedResult();}
-        else if(sub_==6){for(int i=0;i<10;){auto* r=row(body_,16);for(int col=0;col<2;++col,++i){live_[i]=smallLabel(r,"—");lv_obj_set_width(live_[i],235);lv_label_set_long_mode(live_[i],LV_LABEL_LONG_DOT);}}
-            auto* r=row(body_,26);button(r,"Начать обучение 20 клавиш",217,235);button(r,"Считать и далее",218,235);auto* b=row(body_,26);button(b,"Назад на шаг",219,235);button(b,"Отмена",220,235);}
         else if(sub_==8){auto* l=label(body_,"Обновление через локальное приложение");lv_obj_set_width(l,LV_PCT(100));lv_label_set_long_mode(l,LV_LABEL_LONG_WRAP);}
         else if(sub_==9){
             auto* tabs=row(body_,28);currentMode(button(tabs,"Отбор",413,235),collectionConfig_);currentMode(button(tabs,"Вода",414,235),!collectionConfig_);
@@ -730,7 +757,7 @@ private:
     }
     bool submit(Route route,const ApiBuilder& b,const uint8_t* bytes){
         if(waiting_||!session_.submitApi(bytes,b.size())){set(pageStatus_,"Нет связи или выполняется запрос");return false;}
-        waiting_=true;pendingRoute_=route;pendingPage_=page_;pendingSub_=sub_;pendingGeneration_=viewGeneration_;if(route!=Route::chartHistory)set(pageStatus_,"Выполняется…");return true;
+        waiting_=true;pendingRoute_=route;pendingPage_=page_;pendingSub_=sub_;pendingGeneration_=viewGeneration_;if(route!=Route::diagnostics){if(route!=Route::chartHistory)set(pageStatus_,"Выполняется…");}return true;
     }
     void form(Route route,const char* key,int n){
         uint8_t bytes[apiMaxRequest]={};ApiBuilder b(bytes,sizeof(bytes),route);
@@ -752,15 +779,25 @@ private:
         if(waiting_&&page_==4&&calcMode_==3)return;
         if(id>=100&&id<106){rememberCalc();sectionEntered_=false;page_=id-100;sub_=-1;render();return;}
         if(id==407)return;
-        if(id>=400&&id<409){sub_=id-400;if(sub_==2)requestedTheme_=theme_;render();return;}
+        if(id>=400&&id<409){sub_=id-400;if(sub_==2)requestedTheme_=theme_;if(sub_==6)diagnosticTab_=-1;render();return;}
         if(id==409){sub_=-1;render();return;}
         if(page_==5&&id==412){sub_=9;collectionConfig_=true;render();return;}
         if(page_==5&&sub_==9&&(id==413||id==414)){collectionConfig_=id==413;render();return;}
+        if(page_==5&&sub_==6){
+            if(id>=420&&id<=426){diagnosticTab_=id-420;render();focusAction(427);return;}
+            if(id==427&&diagnosticTab_>=0){const int previous=diagnosticTab_;diagnosticTab_=-1;render();focusAction(420+(previous==7?5:previous));return;}
+            if(id==428&&diagnosticTab_==5){diagnosticTab_=7;render();focusAction(427);return;}
+        }
         if(id==410||id==411){if(id==410){if(pageOffset_)--pageOffset_;}else if(pageOffset_<255)++pageOffset_;pageText();return;}
         if(id>=300&&id<=302){graphKind_=id-300;render();return;}
         if(id>=320&&id<=323){rememberCalc();calcMode_=id-320;render();return;}
         hideKeyboard();
         if((id==200||id==201||id==202||id==222)&&(!formValid_||!session_.connected())){set(pageStatus_,"Нет актуальных настроек. Дождитесь связи.");return;}
+        if(page_==5&&sub_==6&&diagnosticTab_>=0&&waiting_&&pendingRoute_==Route::diagnostics&&pendingGeneration_==viewGeneration_&&
+            ((id>=217&&id<=220)||(id>=430&&id<=434))){
+            if(!diagQueuedAction_)diagQueuedAction_=id;
+            set(pageStatus_,"Дождитесь ответа…");return;
+        }
         switch(id){
             case 223:case 224:{
                 if(page_!=2||waiting_||!session_.connected()){volumeResetPending_=0;set(pageStatus_,"Нет связи или выполняется запрос");break;}
@@ -790,6 +827,12 @@ private:
             case 211:send(Route::googleTest,{{"confirm","YES"}});break;
             case 212:send(Route::googleOff,{{"confirm","YES"}});break;
             case 213:send(Route::events,{{"after","0"}});break;
+            case 429:if(page_==5&&sub_==6&&diagnosticTab_==7)diagReadDue_=true;break;
+            case 430:case 431:case 432:case 433:case 434:{
+                if(page_!=5||sub_!=6||diagnosticTab_!=(id<433?0:1))break;
+                static const char* commands[]={"sleep","wake","test","ir_start","ir_cancel"};
+                send(Route::diagnosticAction,{{"confirm","YES"},{"action",commands[id-430]}});break;
+            }
             case 217:send(Route::keypadStart,{{"confirm","YES"}});break;
             case 218:send(Route::keypadNext,{{"confirm","YES"}});break;
             case 219:send(Route::keypadUndo,{{"confirm","YES"}});break;
@@ -824,13 +867,25 @@ private:
     }
     void handleResult(int code,const String& body){
         if(calibrating_||pendingPage_!=page_||pendingSub_!=sub_||pendingGeneration_!=viewGeneration_)return;
+        if(pendingRoute_==Route::diagnostics){
+            const bool success=session_.connected()&&code==200&&body.length()>0&&body.length()<=8192;
+            pageContent_=success?body:String("Диагностика недоступна · код ")+code;
+            pageText();if(!diagDataAvailable_||!success)set(pageStatus_,success?"":"Нет актуальных данных");
+            diagDataAvailable_=success;
+            const int queued=diagQueuedAction_;diagQueuedAction_=0;
+            if(queued&&success&&session_.connected())action(queued);
+            else if(queued)set(pageStatus_,"Повторите команду");
+            return;
+        }
         if(code<200||code>=300){if(pendingRoute_==Route::wifiScan){scanPending_=false;networkCount_=0;lv_dropdown_set_options(wifiList_,"Обновите список");}if(pendingRoute_==Route::chartHistory){clearGraph();graphNotice(code==0?"Нет связи":"Ошибка данных графика");return;}set(pageStatus_,code==0?String("Ответ не получен; проверьте состояние"):String("Ошибка ")+code+": "+body.substring(0,100));return;}
         if(pendingRoute_!=Route::chartHistory)set(pageStatus_,"Выполнено");
         if(pendingRoute_==Route::geometryRead&&calcMode_==3){JsonDocument d;if(deserializeJson(d,body)){set(resultLabel_,"Ошибка загрузки размеров");return;}
             rememberCalc();for(int i=0;i<2;++i)calcInput_[3][i]=d[i?"height":"diameter"]|"";
             geometryExpanded_=!geometryValid();render();return;}
         if(pendingRoute_==Route::geometrySave&&calcMode_==3){geometryExpanded_=false;render();return;}
-        if(pendingRoute_>=Route::keypadStart&&pendingRoute_<=Route::keypadCancel){set(pageStatus_,body);return;}
+        if(pendingRoute_==Route::diagnosticAction||(pendingRoute_>=Route::keypadStart&&pendingRoute_<=Route::keypadCancel)){
+            set(pageStatus_,body);diagReadDue_=true;if(pendingRoute_==Route::keypadStart||pendingRoute_==Route::diagnosticAction)pageOffset_=0;return;
+        }
         if(pendingRoute_==Route::referenceEdit||pendingRoute_==Route::calibrationEdit){set(pageStatus_,body);return;}
         if(pendingRoute_==Route::theme){themeSynced_=true;theme_=requestedTheme_;prefs_.putUChar("theme",theme_);build();return;}
         if(pendingRoute_==Route::wifiConnect||pendingRoute_==Route::googleConfig){if(fields_[0]&&pendingRoute_==Route::wifiConnect)lv_textarea_set_text(fields_[0],"");if(fields_[1]&&pendingRoute_==Route::googleConfig)lv_textarea_set_text(fields_[1],"");}
@@ -998,7 +1053,8 @@ private:
             case Nav::leave:
                 if(keyFocus_>=0&&keyFocus_<keyCount_)lv_obj_clear_state(keyControls_[keyFocus_].obj,LV_STATE_USER_1);
                 keyFocus_=-1;sectionEntered_=false;syncNavFocus();return;
-            case Nav::backChild:{const int id=sub_==9?412:400+sub_;action(409);sectionEntered_=true;focusAction(id);return;}
+            case Nav::backChild:{if(sub_==6&&diagnosticTab_>=0){action(427);return;}
+                const int id=sub_==9?412:400+sub_;action(409);sectionEntered_=true;focusAction(id);return;}
             case Nav::up:moveKeyFocus(busa_focus::Direction::up);return;
             case Nav::down:moveKeyFocus(busa_focus::Direction::down);return;
             case Nav::left:moveKeyFocus(busa_focus::Direction::left);return;
@@ -1096,10 +1152,9 @@ private:
             else if(sub_==3)set(live_[0],ok?String("Google: ")+String(d["google"]["configured"].as<bool>()?"настроен":"не настроен")+" · код "+String(d["google"]["state"]|0):"Нет связи");
             else if(sub_==4){set(live_[0],ok?String(busa_presentation::firmwareLabel(d["firmware"]|"—")):"Нет связи");set(live_[1],String("Время работы: ")+(ok?durationText(d["uptime_ms"]):String("—")));
                 set(live_[2],"Сеть: "+String(ok&&(d["wifi"]["sta_connected"]|false)?(d["station"]["ssid"]|"—"):"—"));set(live_[3],"RAM: "+measured(d["esp32"]["free_heap_bytes"]," байт",0));set(live_[4],"PSRAM: "+measured(d["performance"]["psram_total_bytes"]," байт",0));}
-            else if(sub_==6){set(live_[0],"UART: "+String(ok?"связь есть":"нет связи"));set(live_[1],"LCD: "+String(hw_.lcdReady()?"инициализирован":"ошибка"));set(live_[2],"Сенсор: "+String(calibrationValid_?"калиброван":"нет"));set(live_[3],"microSD: "+String(hw_.sdReady()?"доступна":"нет"));
-                set(live_[4],"GPIO15: "+String(ok?(d["diagnostics"]["water_flow"]["status"]|"—"):"—"));set(live_[5],"PCF8575: "+String(ok&&(d["modules"]["pcf8575"]|false)?"доступен":"—"));
-                set(live_[6],"I2C ошибок: "+measured(d["performance"]["i2c_errors"],"",0));set(live_[7],"Макс. цикл: "+measured(d["performance"]["loop_worst_ms"]," мс",0));
-                set(live_[8],"Клавиатура: "+String(ok?(d["keypad"]["message"]|"—"):"—"));set(live_[9],"Следующая: "+String(ok?(d["keypad"]["expected"]|"—"):"—"));}
+            else if(sub_==6&&diagnosticTab_>=0&&!ok){
+                pageContent_="Нет связи с основной платой";pageText();diagDataAvailable_=false;diagReadDue_=true;
+            }
         }
     }
     void animate(uint32_t now){
@@ -1127,6 +1182,7 @@ private:
     lv_img_dsc_t art_{},navArt_[6]{};uint8_t* asset_=nullptr;
     lv_obj_t *calcNotes_=nullptr,*touchModal_=nullptr,*touchTitle_=nullptr,*touchEditor_=nullptr,*touchTarget_=nullptr,*pageCounter_=nullptr;String pageContent_;unsigned pageOffset_=0,pageLines_=5;
     busa_touch::Transform transform_{};busa_touch::Point raw_[3]{},screen_[3]{};
+    int diagnosticTab_=-1,diagQueuedAction_=0;bool diagReadDue_=false,diagDataAvailable_=false;uint32_t lastDiagRead_=0;
     bool collectionConfig_=true;
     bool calibrationValid_=false,calibrating_=false,held_=false,wasConnected_=false,waiting_=false,scanPending_=false,frameOpen_=false,awaitRelease_=false,formValid_=false;
     int calIndex_=0,calSamples_=0,sumX_=0,sumY_=0,page_=0,sub_=-1,pendingPage_=0,pendingSub_=-1,graphKind_=0,calcMode_=0;
