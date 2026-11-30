@@ -1,0 +1,67 @@
+name: Export verified HOME H1 installation files
+on:
+  push:
+    branches: [delivery/busa-home-h1-20261130]
+    paths: [.github/workflows/busa-home-h1-delivery.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  export:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: BUSA_SCREEN_CLEAN1_HW2_3.0.0
+          path: .delivery-input/display
+          run-id: 46435083598
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: BUSA_ESP32_AI_1v_IR1
+          path: .delivery-input/main
+          run-id: 46435083598
+          github-token: ${{ github.token }}
+      - name: Verify and export existing binaries without compiling
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, shutil, struct, zipfile
+          source='12327c95bc6a1ba16da1db70265b8ca55af39126'
+          dest=Path('delivery/HOME_H1_20261130');dest.mkdir(parents=True,exist_ok=True)
+          expected={
+            'MAIN_USB_MERGED.bin':(2512352,'dd3b04e40e911656c399a4d3e0c698c84ee3db7a2938eb5d9a602a451e7c2ddf'),
+            'MAIN_OTA.bin':(2446816,'33ece8a7d4fb4d9ff04cbaeea024fcfd7cb17e206d3c9ba7052ed63beb22e239'),
+            'DISPLAY_USB_MERGED.bin':(1168656,'5751182850e04e4010d107d5e82111d18d5177bbf5cc9907bcf472557801418c'),
+            'DISPLAY_OTA.bin':(1103120,'120f005188d66604f99e5b41737af98a2d3b3df0d71d4d5eea08e0a9b5c85554')}
+          checks=[]
+          for board in ('main','display'):
+              folder=Path('.delivery-input')/board
+              assert (folder/'SOURCE_COMMIT.txt').read_text().strip()==source
+              for name,(length,digest) in expected.items():
+                  if not name.lower().startswith(board):continue
+                  data=(folder/name).read_bytes()
+                  assert len(data)==length and hashlib.sha256(data).hexdigest()==digest,name
+                  assert data[0]==0xe9 and struct.unpack_from('<H',data,12)[0]==9,name
+                  (dest/name).write_bytes(data);checks.append(digest+'  '+name)
+              assert (folder/(board.upper()+'_USB_MERGED.bin')).read_bytes()[0x10000:]==(folder/(board.upper()+'_OTA.bin')).read_bytes()
+          (dest/'SHA256SUMS.txt').write_text('\n'.join(checks)+'\n')
+          (dest/'SOURCE_COMMIT.txt').write_text(source+'\n')
+          (dest/'INSTALL_RU.txt').write_text('БУСА-1М №001. HOME H1. UART 1152000 бод.\n\nДля обновления по Wi-Fi с iPhone использовать отдельные файлы:\nDISPLAY_OTA.bin — обновление GUITION в веб-интерфейсе MAIN.\nMAIN_OTA.bin — обновление MAIN. MAIN идентичен предыдущему комплекту.\nUSB_MERGED.bin через OTA не загружать.\nUSB_MERGED предназначены для соответствующей платы, адрес записи 0x0.\nUSB-запись затрагивает область настроек NVS; для сохранения настроек предпочтительна OTA.\nСборка 46435083598; SHA256SUMS.txt проверен при упаковке.\nНа физическом устройстве эта версия ещё не проверена. Android исключён, пункт 0.6 отменён владельцем.\n')
+          with zipfile.ZipFile(dest/'BUSA_HOME_H1_4BIN.zip','w',zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(dest.iterdir()):
+                  if p.suffix!='.zip':z.write(p,p.name)
+          with zipfile.ZipFile(dest/'BUSA_HOME_H1_4BIN.zip') as z:assert z.testzip() is None
+          print('PASS four exact CI binaries, source SHA, ESP32-S3 headers, matching USB/OTA and package CRC')
+          PY
+      - name: Store installation files on delivery branch
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add delivery/HOME_H1_20261130
+          git commit -m 'Deliver verified HOME H1 USB and OTA files from run 46435083598'
+          git push origin HEAD:delivery/busa-home-h1-20261130
