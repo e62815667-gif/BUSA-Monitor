@@ -22,7 +22,7 @@ assert 'canReserveGraphics(ESP.getPsramSize(),ESP.getFreePsram(),2*bytes)' in h
 assert 'while(dirtyRows_.takeNext(first,count))' in h
 assert 'canvas_.getFramebuffer()+size_t(first)*busa_guition::WIDTH' in h
 assert 'lcd_.draw16bitRGBBitmap(0,first,' in h
-assert '0x060e15' in u and '0x0d2430' in u and '0x009fde' in u
+assert '0x001125' in u and '0x0d2430' in u and '0x009fde' in u
 assert 'LV_COLOR_16_SWAP==0' in u, 'RGB565 swap invariant missing'
 assert u.count('"affineC0"') == 3 and '"affine"' not in u, 'Old touch calibration reused after panel rotation'
 print('PASS: GUITION canvas, startup, rotation, color and calibration integration')
