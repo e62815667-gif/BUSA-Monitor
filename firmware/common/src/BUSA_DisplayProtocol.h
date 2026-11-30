@@ -1,4 +1,5 @@
 #pragma once
+#include <cstring>
 #include "BUSA_UartFrame.h"
 #include "BUSA_DisplayApi.h"
 namespace busa_uart {
@@ -33,6 +34,16 @@ enum Metric : size_t {
 };
 constexpr size_t metricBytes=metricCount*4;
 constexpr size_t versionBytes=40;
+// HOME H1 appended a release marker after the hardware capability suffix.
+inline bool displayVersionEndsWith(const char* firmware,const char* suffix) {
+    size_t length=std::strlen(firmware);
+    constexpr char homeH1Release[]="-HW2-H1";
+    constexpr size_t markerLength=sizeof(homeH1Release)-1;
+    if(length>=markerLength&&std::memcmp(firmware+length-markerLength,homeH1Release,markerLength)==0)
+        length-=sizeof("-H1")-1;
+    const size_t suffixLength=std::strlen(suffix);
+    return length>=suffixLength&&std::memcmp(firmware+length-suffixLength,suffix,suffixLength)==0;
+}
 constexpr size_t diagnosticBytes=metricBytes+versionBytes;
 inline bool decodeMetrics(const Frame& f,uint32_t* out,char* firmware) {
     if(f.kind!=displayDiagnostics||f.size!=diagnosticBytes||!f.data||!out||!firmware)return false;

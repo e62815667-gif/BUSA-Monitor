@@ -3,6 +3,12 @@
 #include <string.h>
 using namespace busa_uart;
 int main() {
+    assert(displayVersionEndsWith("BUSA-DISPLAY-N4R8-OTA1-I5-P2-N5-HW2-H1", "-N5-HW2"));
+    assert(displayVersionEndsWith("BUSA-DISPLAY-N4R8-OTA1-I5-P2-N5-HW2-H1", "-HW2"));
+    assert(displayVersionEndsWith("BUSA-DISPLAY-N4R8-OTA1-I5-P2-N5-HW2", "-N5-HW2"));
+    assert(displayVersionEndsWith("BUSA-DISPLAY-N4R8-OTA1-I5-P2-H2-N5-HW2", "-N5-HW2"));
+    assert(!displayVersionEndsWith("BUSA-DISPLAY-N4R8-OTA1-I5-P2-N4-HW2-H1", "-N5-HW2"));
+    assert(!displayVersionEndsWith("BUSA-DISPLAY-N4R8-OTA1-I5-P2-N5-HW2-other", "-HW2"));
     uint8_t packet[diagnosticBytes]={};
     uint32_t decoded[metricCount]={};
     char firmware[versionBytes]={};
