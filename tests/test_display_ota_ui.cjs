@@ -7,6 +7,8 @@ assert(script,'display OTA browser script missing');
 for(const id of ['otaMainTab','otaScreenTab','otaMainPanel','otaScreenPanel','displayFirmwareFile','displayManualUpdate','displayOtaProgress','displayUpdateResult','displayOtaVersion']){
  assert.equal((source.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
 }
+// The main update form contains no redundant prose between version and file input.
+assert.match(source,/<div id="otaMainPanel">\s*<div class="row">[^<]*<b id="otaFirmware">[^<]*<\/b><\/div>\s*<input type="file" accept="\.bin" id="firmwareFile">/);
 assert.match(source,/<progress\b[^>]*id="displayOtaProgress"[^>]*\bhidden\b[^>]*>/);
 const elements={},parent={hidden:false};
 const el=id=>elements[id]||(elements[id]={hidden:id==='otaScreenPanel'||id==='displayOtaProgress',disabled:false,files:[],textContent:'',value:0,classList:{toggle(name,on){this[name]=on;}},setAttribute(){},closest(){return parent;}});

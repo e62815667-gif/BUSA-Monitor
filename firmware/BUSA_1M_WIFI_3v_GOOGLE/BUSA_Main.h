@@ -2765,9 +2765,6 @@ html:root.busaDesign .appHeader .netDot{width:6px;height:6px;flex-basis:6px}
 <div class="settingsTabs" role="tablist" aria-label="Плата для обновления"><button id="otaMainTab" type="button" class="on" role="tab" aria-selected="true">Основная плата</button><button id="otaScreenTab" type="button" role="tab" aria-selected="false">Обновление экрана</button></div>
 <div id="otaMainPanel">
 <div class="row">Установленная прошивка <b id="otaFirmware">—</b></div>
-<p class="hint">Обновление только локально по Wi-Fi БУСА. Выбирайте APP_OTA.bin, настройки и раскладку клавиш не стирайте.</p>
-<h3>Обновление прошивки</h3>
-<p class="hint">Для OTA выбирай APP_OTA.bin, подключившись к Wi-Fi БУСА. Не стирай NVS — раскладка клавиатуры и настройки сохраняются.</p>
 <input type="file" accept=".bin" id="firmwareFile">
 <button type="button" class="full" id="manualUpdate">Выбрать и обновить</button>
 <p id="updateResult" role="status">Ожидание подтверждения</p></div>
