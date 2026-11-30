@@ -634,10 +634,11 @@ private:
         auto* r=row(body_,26);button(r,"Предыдущая",410,152);pageCounter_=smallLabel(r,"1 / 1");button(r,"Следующая",411,152);
     }
     void settings(){
-        if(sub_<0){label(body_,"НАСТРОЙКИ");static const char* names[]={"Температура","Wi-Fi","Экран","Google","Bluetooth · RainMaker","Обновление ПО","Журнал событий","Диагностика","О системе","Отбор и вода"};
-            static const int ids[]={400,401,402,403,407,408,405,406,404,412};
-            for(int i=0;i<10;){auto* r=row(body_,27);for(int col=0;col<2&&i<10;++col,++i)button(r,names[i],ids[i],235);}return;}
-        static const char* title[]={"Температура","Wi-Fi","Экран","Google","О системе","Журнал событий","Диагностика","Bluetooth · RainMaker","Обновление ПО","Отбор и вода"};
+        if(sub_==7)sub_=-1;
+        if(sub_<0){label(body_,"НАСТРОЙКИ");static const char* names[]={"Температура","Wi-Fi","Экран","Google","Обновление ПО","Журнал событий","Диагностика","О системе","Отбор и вода"};
+            static const int ids[]={400,401,402,403,408,405,406,404,412};
+            for(int i=0;i<9;){auto* r=row(body_,27);for(int col=0;col<2&&i<9;++col,++i)button(r,names[i],ids[i],235);}return;}
+        static const char* title[]={"Температура","Wi-Fi","Экран","Google","О системе","Журнал событий","Диагностика","","Обновление ПО","Отбор и вода"};
         auto* top=row(body_,26);label(top,title[sub_]);button(top,"Все настройки",409,132);
         const auto& d=session_.snapshot();
         if(sub_==0){static const int order[]={0,2,1,3};for(int i=0;i<4;){auto* r=row(body_,42);for(int col=0;col<2;++col,++i){int k=order[i];fields_[k]=field(r,k==3?"Авария":sensor(k),value(d["calibration_offsets"][k]),true,false,235);}}button(body_,"Сохранить поправки",202);}
@@ -652,7 +653,6 @@ private:
         else if(sub_==5){button(body_,"Обновить журнал",213);pagedResult();}
         else if(sub_==6){for(int i=0;i<10;){auto* r=row(body_,16);for(int col=0;col<2;++col,++i){live_[i]=smallLabel(r,"—");lv_obj_set_width(live_[i],235);lv_label_set_long_mode(live_[i],LV_LABEL_LONG_DOT);}}
             auto* r=row(body_,26);button(r,"Начать обучение 20 клавиш",217,235);button(r,"Считать и далее",218,235);auto* b=row(body_,26);button(b,"Назад на шаг",219,235);button(b,"Отмена",220,235);}
-        else if(sub_==7){auto* r=row(body_,26);button(r,"Включить сопряжение",214,235);button(r,"Отключить Bluetooth",215,235);button(body_,"Обновить состояние",216);pagedResult(60,4);}
         else if(sub_==8){auto* l=label(body_,"Обновление через локальное приложение");lv_obj_set_width(l,LV_PCT(100));lv_label_set_long_mode(l,LV_LABEL_LONG_WRAP);}
         else if(sub_==9){
             auto* tabs=row(body_,28);currentMode(button(tabs,"Отбор",413,235),collectionConfig_);currentMode(button(tabs,"Вода",414,235),!collectionConfig_);
@@ -664,7 +664,7 @@ private:
             if(collectionConfig_)lv_textarea_set_accepted_chars(fields_[0],"0123456789.,eE+-");
             button(body_,"Сохранить коэффициент",collectionConfig_?222:201);
         }
-        pageStatus_=statusLabel(body_,LV_PCT(100),sub_==6||sub_==7?14:24);
+        pageStatus_=statusLabel(body_,LV_PCT(100),sub_==6?14:24);
         if(sub_==5)send(Route::events,{{"after","0"}});
     }
     static void dropdownOpened(lv_event_t* e){
@@ -705,6 +705,7 @@ private:
         if(touchTarget_)return;
         if(waiting_&&page_==4&&calcMode_==3)return;
         if(id>=100&&id<106){rememberCalc();sectionEntered_=false;page_=id-100;sub_=-1;render();return;}
+        if(id==407)return;
         if(id>=400&&id<409){sub_=id-400;if(sub_==2)requestedTheme_=theme_;render();return;}
         if(id==409){sub_=-1;render();return;}
         if(page_==5&&id==412){sub_=9;collectionConfig_=true;render();return;}
@@ -741,9 +742,6 @@ private:
             case 211:send(Route::googleTest,{{"confirm","YES"}});break;
             case 212:send(Route::googleOff,{{"confirm","YES"}});break;
             case 213:send(Route::events,{{"after","0"}});break;
-            case 214:send(Route::rainmakerEnable,{{"confirm","YES"}});break;
-            case 215:send(Route::rainmakerDisable,{{"confirm","YES"}});break;
-            case 216:send(Route::rainmakerStatus,{});break;
             case 217:send(Route::keypadStart,{{"confirm","YES"}});break;
             case 218:send(Route::keypadNext,{{"confirm","YES"}});break;
             case 219:send(Route::keypadUndo,{{"confirm","YES"}});break;
@@ -812,7 +810,6 @@ private:
             graphNotice(strcmp(notice,"Данные с включения")==0?"":notice);return;}
         if(pendingRoute_==Route::events){JsonDocument d;if(deserializeJson(d,body)){set(pageStatus_,"Ошибка журнала");return;}String s;
             for(JsonObjectConst e:d["events"].as<JsonArrayConst>()){s+=durationText(e["uptime_ms"])+"  "+String(e["text"]|"")+"\n";if(s.length()>7000)break;}pageContent_=s.length()?s:"Нет событий";pageOffset_=0;pageText();}
-        else if(pendingRoute_==Route::rainmakerStatus){JsonDocument d;if(!deserializeJson(d,body)){pageContent_=String("BLE: ")+(d["ble"]|"—")+"\n"+(d["feedback"]|"");pageOffset_=0;pageText();}}
     }
     struct KeyControl {lv_obj_t* obj;uint8_t type;int id;};
     void registerKey(lv_obj_t* obj,uint8_t type,int id){

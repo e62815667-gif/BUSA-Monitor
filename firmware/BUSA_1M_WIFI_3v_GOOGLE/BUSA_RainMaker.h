@@ -4,9 +4,7 @@
 // No remote process outputs; K1-K4 remain low-voltage audible notification channels only.
 #include <RMaker.h>
 #include <atomic>
-#include <WiFiProv.h>
 #include <esp_wifi.h>
-#include <wifi_provisioning/manager.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 
@@ -39,57 +37,11 @@ static QueueHandle_t busaRmQueue=nullptr;
 static TemperatureSensor* busaRmTemps[4]={nullptr,nullptr,nullptr,nullptr};
 static Device *busaRmHealth=nullptr,*busaRmWater=nullptr,*busaRmScreen=nullptr,*busaRmKeys=nullptr;
 static bool busaRmStarted=false;
-static bool busaRmStartRequested=false; // Start only from local app, never on boot.
-// Bluetooth pairing is a temporary, explicitly requested provisioning session.
-// IMPORTANT: WiFiProv's IDF BLE provisioning temporarily switches AP+STA to STA.
-// The pre-existing BUSA Wi-Fi preferences remain intact for automatic restoration.
-static std::atomic<bool> busaRmBleAdvertising{false};
-static std::atomic<bool> busaRmBleEnded{false};
-static std::atomic<bool> busaRmBleCredentialsAccepted{false};
-static std::atomic<bool> busaRmBleCredentialsRejected{false};
-static bool busaRmBleSessionRequested=false;
-static bool busaRmBleSessionStarted=false;
-static bool busaRmBleRestorePending=false;
-static bool busaRmBleEverCompleted=false;
-static bool busaRmBleTimeoutPending=false;
-static std::atomic<bool> busaRmBleStopRequested{false};
-static void busaRmStopProvisioning(){
-  if(!busaRmBleStopRequested.exchange(true))wifi_prov_mgr_stop_provisioning();
-}
-static uint32_t busaRmBleSessionAt=0;
-static const uint32_t BUSA_BLE_PAIR_TIMEOUT_MS=180000;
-static String busaRmBleFeedback="Bluetooth выключен";
 static char busaRmService[24]={};
-static char busaRmPoP[16]={};
 #include "BUSA_RmCalcState.h"
 #include "BUSA_RainMakerTelemetry.h"
 #include "BUSA_RainMakerCalc.h"
 
-static void busaRmProvisionEvent(arduino_event_t *event){
-  switch(event->event_id){
-    case ARDUINO_EVENT_PROV_START:
-      busaRmBleAdvertising=true;
-      break;
-    case ARDUINO_EVENT_PROV_INIT:
-      wifi_prov_mgr_disable_auto_stop(10000);
-      break;
-    case ARDUINO_EVENT_PROV_CRED_SUCCESS:
-      busaRmBleCredentialsAccepted=true;
-      busaRmBleCredentialsRejected=false;
-      busaRmStopProvisioning();
-      break;
-    case ARDUINO_EVENT_PROV_CRED_FAIL:
-      busaRmBleCredentialsAccepted=false;
-      busaRmBleCredentialsRejected=true;
-      break;
-    case ARDUINO_EVENT_PROV_END:
-      busaRmBleAdvertising=false;
-      busaRmBleEnded=true;
-      break;
-    default:
-      break;
-  }
-}
 static bool busaRmFindSensor(const char*name,int&out){
   for(int i=0;i<4;i++)if(strcmp(name,busaRmTempNames[i])==0){out=i;return true;}
   return false;
@@ -154,11 +106,6 @@ static void busaRainMakerStart(){
   if(!busaRmQueue)busaRmQueue=xQueueCreate(20,sizeof(BusaRmRequest));
   if(!busaRmQueue){Serial0.println("BUSA RainMaker: no memory for settings queue");return;}
   snprintf(busaRmService,sizeof(busaRmService),"PROV_BUSA_%04X",(unsigned)(ESP.getEfuseMac()&0xFFFF));
-  // Approved fixed RainMaker BLE proof-of-possession (nine ASCII digits).
-  // Do not read previously generated eight-digit PoP from NVS.
-  constexpr const char *BUSA_RM_FIXED_POP="123456789";
-  strncpy(busaRmPoP,BUSA_RM_FIXED_POP,sizeof(busaRmPoP)-1);
-  busaRmPoP[sizeof(busaRmPoP)-1]='\0';
   Node node=RMaker.initNode("БУСА-1М Монитор");
   if(!node.getNodeHandle()){Serial0.println("BUSA RainMaker: initNode failed");return;}
   for(int i=0;i<4;i++){
@@ -220,29 +167,7 @@ static void busaRainMakerStart(){
   esp_err_t rc=RMaker.start();
   if(rc!=ESP_OK){Serial0.printf("BUSA RainMaker: start error 0x%X\n",(unsigned)rc);return;}
   busaRmStarted=true;
-  WiFi.onEvent(busaRmProvisionEvent);
   Serial0.printf("BUSA RainMaker: device %s ready\n",busaRmService);
-}
-static void busaRainMakerProvision(){
-  if(!busaRmStarted)return;
-  // A previously connected BUSA has already been Wi-Fi provisioned.
-  // Explicitly reset ONLY Espressif's provisioning state for this one-time
-  // BLE pairing. BUSA's Wi-Fi credentials live in a SEPARATE Preferences
-  // namespace and are NOT erased. WiFiProv temporarily drops the local AP;
-  // it is restored when the BLE session ends or times out.
-  busaRmBleSessionAt=millis();
-  busaRmBleSessionStarted=true;
-  busaRmBleSessionRequested=false;
-  busaRmBleEnded=false;
-  busaRmBleAdvertising=false;
-  busaRmBleCredentialsAccepted=false;
-  busaRmBleCredentialsRejected=false;
-  busaRmBleTimeoutPending=false;
-  busaRmBleStopRequested=false;
-  busaRmBleFeedback="Запуск BLE-сопряжения (до 3 минут)";
-  WiFiProv.beginProvision(WIFI_PROV_SCHEME_BLE,WIFI_PROV_SCHEME_HANDLER_FREE_BTDM,
-                          WIFI_PROV_SECURITY_1,busaRmPoP,busaRmService,
-                          nullptr,nullptr,true);
 }
 // Apply only writes accepted by the signed-in RainMaker device owner.
 // Never touch main TFT, NVS or GPIO from the RainMaker callback's task.

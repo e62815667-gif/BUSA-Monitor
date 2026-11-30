@@ -35,12 +35,14 @@ assert nums['SCENE']==192, 'all metrics and status indicators fit inside the sce
 assert 'row(body_,70)' in u and 'panel(r,235,70)' in u and 'row(p,20)' in u and 'row(p,42)' in u
 assert 'row(body_,18)' in u and 'row(body_,172)' in u and 'lv_obj_set_size(c,width-axisWidth-3,height)' in u
 assert 'row(body_,42)' in u and 'panel(body_,LV_PCT(100),calcMode_==2?36:50)' in u
-assert 'pagedResult(int height=80,unsigned lines=5)' in u and 'pagedResult(60,4)' in u
-for page, heights in {'temperature':[18,70,70,26], 'water':[18,172], 'liquid_settings':[26,28,76,26,24], 'graph_temp':[24,83,83], 'graph_flow':[24,15,149], 'calc5':[42,42,42,22,36], 'calc_geometry_expanded':[42,26,42,22,50], 'calc_geometry_collapsed':[42,26,42,22,50], 'settings':[18,27,27,27,27,27], 'calibration':[26,42,42,26,24], 'wifi':[26,26,26,42,26,24], 'theme':[26,26,26,26,26,24], 'google':[26,17,42,26,26,24], 'about':[26,60,16,16,16,16,24], 'journal':[26,26,80,26,24], 'diagnostics':[26,16,16,16,16,16,26,26,14], 'ble':[26,26,26,60,26,14], 'ota':[26,40,24]}.items():
+assert 'pagedResult(int height=80,unsigned lines=5)' in u and 'pagedResult(60,4)' not in u
+for page, heights in {'temperature':[18,70,70,26], 'water':[18,172], 'liquid_settings':[26,28,76,26,24], 'graph_temp':[24,83,83], 'graph_flow':[24,15,149], 'calc5':[42,42,42,22,36], 'calc_geometry_expanded':[42,26,42,22,50], 'calc_geometry_collapsed':[42,26,42,22,50], 'settings':[18,27,27,27,27,27], 'calibration':[26,42,42,26,24], 'wifi':[26,26,26,42,26,24], 'theme':[26,26,26,26,26,24], 'google':[26,17,42,26,26,24], 'about':[26,60,16,16,16,16,24], 'journal':[26,26,80,26,24], 'diagnostics':[26,16,16,16,16,16,26,26,14], 'ota':[26,40,24]}.items():
     gap=1 if page=='graph_temp' else 2
     assert sum(heights)+gap*(len(heights)-1)<=body,(page,sum(heights)+gap*(len(heights)-1),body)
-for id in range(200,221): assert re.search(r'\bcase '+str(id)+r':',u),id
-for id in list(range(400,409))+[412,413,414,222]: assert re.search(r'\b'+str(id)+r'\b',u),id
+for id in [i for i in range(200,221) if i not in (214,215,216)]: assert re.search(r'\bcase '+str(id)+r':',u),id
+for id in [i for i in range(400,409) if i!=407]+[412,413,414,222]: assert re.search(r'\b'+str(id)+r'\b',u),id
+assert 'if(id==407)return;' in u and 'Bluetooth · RainMaker' not in u
+assert '400,401,402,403,408,405,406,404,412' in u
 assert all(len(f'BUSA-DISPLAY-N4R8-OTA1-BD2-I{i}-P1-UH-HW2')+1<=40 for i in (4,5))
 print('PASS: fixed-height budgets for fixed page variants and preservation of existing actions')
 

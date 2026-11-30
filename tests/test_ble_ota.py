@@ -1,4 +1,4 @@
-"""Execute shipping BLE callbacks/recovery, OTA boot policy and credential sync.
+"""Execute retired BLE policy, historical recovery and unchanged OTA boot policy.
 All SDK and NVS calls are mocks. No ESP32, phone, cloud or Flash is contacted.
 """
 from pathlib import Path
@@ -95,71 +95,76 @@ int main(){
 }
 ''','ota_boot')
 
-callback_stub=COMMON+r'''
-enum {ARDUINO_EVENT_PROV_START,ARDUINO_EVENT_PROV_INIT,ARDUINO_EVENT_PROV_CRED_SUCCESS,ARDUINO_EVENT_PROV_CRED_FAIL,ARDUINO_EVENT_PROV_END};
-struct arduino_event_t{int event_id;};
-std::atomic<bool> busaRmBleAdvertising{false},busaRmBleEnded{false},busaRmBleCredentialsAccepted{false},busaRmBleCredentialsRejected{false},busaRmBleStopRequested{false};
-int stops=0,autoStopDelay=0,begins=0;uint32_t busaRmBleSessionAt=0;
-bool busaRmStarted=true,busaRmBleSessionStarted=false,busaRmBleSessionRequested=true,busaRmBleTimeoutPending=false;
-String busaRmBleFeedback;char busaRmPoP[16]="test-only",busaRmService[24]="PROV_BUSA_TEST";
-uint32_t millis(){return 101;}
-void wifi_prov_mgr_stop_provisioning(){++stops;}
-void wifi_prov_mgr_disable_auto_stop(int delay){autoStopDelay=delay;}
-const int WIFI_PROV_SCHEME_BLE=1,WIFI_PROV_SCHEME_HANDLER_FREE_BTDM=2,WIFI_PROV_SECURITY_1=3;
-struct ProvMock{void beginProvision(int scheme,int handler,int security,const char*pop,const char*name,void*key,void*uuid,bool reset){
- assert(scheme==1&&handler==2&&security==3&&pop==busaRmPoP&&name==busaRmService&&key==nullptr&&uuid==nullptr&&reset);++begins;
-}}WiFiProv;
-'''
-run_cpp(callback_stub+'\n'+function(RAIN,'static void busaRmStopProvisioning()')+'\n'+function(RAIN,'static void busaRmProvisionEvent(')+'\n'+function(RAIN,'static void busaRainMakerProvision()')+r'''
-int main(){
- busaRmStarted=false;busaRainMakerProvision();assert(begins==0);
- busaRmStarted=true;busaRainMakerProvision();assert(begins==1&&busaRmBleSessionStarted&&busaRmBleSessionAt==101);
- arduino_event_t e={ARDUINO_EVENT_PROV_INIT};busaRmProvisionEvent(&e);assert(autoStopDelay==10000);
- e.event_id=ARDUINO_EVENT_PROV_START;busaRmProvisionEvent(&e);assert(busaRmBleAdvertising);
- e.event_id=ARDUINO_EVENT_PROV_CRED_FAIL;busaRmProvisionEvent(&e);assert(busaRmBleCredentialsRejected&&!busaRmBleCredentialsAccepted);
- e.event_id=ARDUINO_EVENT_PROV_CRED_SUCCESS;busaRmProvisionEvent(&e);
- assert(busaRmBleCredentialsAccepted&&!busaRmBleCredentialsRejected&&stops==1);
- busaRmProvisionEvent(&e);busaRmStopProvisioning();assert(stops==1);
- e.event_id=ARDUINO_EVENT_PROV_END;busaRmProvisionEvent(&e);assert(busaRmBleEnded&&!busaRmBleAdvertising);
-}
-''','official_callbacks')
-
-credential_stub=COMMON+r'''
-const int WIFI_IF_STA=1;
-struct wifi_config_t{struct{uint8_t ssid[32];uint8_t password[64];}sta;}config={};
-int configRc=ESP_OK;
-int esp_wifi_get_config(int type,wifi_config_t*out){assert(type==WIFI_IF_STA);*out=config;return configRc;}
-struct Prefs{
- std::map<std::string,String> data;String failKey;int writes=0;
- String getString(const String&key,const char* fallback){return data.count(key)?data[key]:String(fallback);}
- int putString(const String&key,const String&value){++writes;if(key==failKey){failKey="";return 0;}data[key]=value;return value.length();}
+# Production API and NVS migration are tested with mock transport/storage.
+# No radio or provisioning API is provided: any attempted reactivation fails to compile.
+policy_stub=COMMON+r'''
+struct Prefs {
+ bool pending=true; int writes=0;
+ bool getBool(const char* key,bool fallback){assert(!strcmp(key,"rmPairNext"));return pending?true:fallback;}
+ size_t putBool(const char* key,bool value){assert(!strcmp(key,"rmPairNext")&&!value);++writes;pending=value;return 1;}
+ String getString(const char* key,const char* fallback){assert(!strcmp(key,"rmStage"));return fallback;}
 }prefs;
+bool busaNvsReady=true,busaRmStarted=false;
+const char* busaRmService="PROV_TEST";
+String quoteJson(const String& v){return String("\"")+v+"\"";}
+String busaRainMakerTelemetryJSON(){return "{}";}
+struct BusaLocalRequest{
+ bool isLocal=true;String confirmation="YES";int status=0;String body;bool noStore=false;
+ bool local(){return isLocal;}String arg(const char* key){assert(!strcmp(key,"confirm"));return confirmation;}
+ void send(int code,const char* mime,const String& payload){assert(!strcmp(mime,"application/json"));status=code;body=payload;}
+ void sendHeader(const char* key,const char* value){assert(!strcmp(key,"Cache-Control")&&!strcmp(value,"no-store"));noStore=true;}
+};
 '''
-run_cpp(credential_stub+'\n'+function(MAIN,'static bool busaSaveProvisionedStation()')+r'''
+run_cpp(policy_stub+'\n'+'\n'.join(function(MAIN,sig) for sig in (
+ 'static void busaCancelRetiredBleRequest()', 'static void busaApi_rainmakerEnable(',
+ 'static void busaApi_rainmakerDisable(', 'static void busaApi_rainmakerStatus('))+r'''
 int main(){
- prefs.data["ssid"]="previous";prefs.data["pass"]="previous-test";prefs.data["staOff"]="1";
- memcpy(config.sta.ssid,"new-test-network",16);memcpy(config.sta.password,"test-only-password",18);
- assert(busaSaveProvisionedStation());assert(prefs.data["ssid"]=="new-test-network");assert(prefs.data["staOff"]=="1");
- prefs.failKey="pass";memset(config.sta.password,0,sizeof(config.sta.password));memcpy(config.sta.password,"different-test",14);
- assert(!busaSaveProvisionedStation());assert(prefs.data["pass"]=="test-only-password");
- memset(config.sta.ssid,'s',32);assert(busaSaveProvisionedStation());assert(prefs.data["ssid"].length()==32);
- int before=prefs.writes;configRc=ESP_FAIL;assert(!busaSaveProvisionedStation()&&prefs.writes==before);
- configRc=ESP_OK;memset(config.sta.password,0,64);assert(!busaSaveProvisionedStation()&&prefs.writes==before);
- memset(config.sta.password,'p',64);assert(!busaSaveProvisionedStation()&&prefs.writes==before);
+ busaNvsReady=false;busaCancelRetiredBleRequest();assert(prefs.pending&&prefs.writes==0);
+ busaNvsReady=true;busaCancelRetiredBleRequest();assert(!prefs.pending&&prefs.writes==1);
+ busaCancelRetiredBleRequest();assert(!prefs.pending&&prefs.writes==1);
+ BusaLocalRequest request;
+ for(bool cloud:{false,true}){
+  busaRmStarted=cloud;
+  for(bool local:{false,true})for(bool confirm:{false,true}){
+   request.isLocal=local;request.confirmation=confirm?"YES":"NO";
+   busaApi_rainmakerEnable(request);
+   assert(request.status==(local&&confirm?410:403));
+   assert(!prefs.pending&&prefs.writes==1);
+   busaApi_rainmakerDisable(request);
+   assert(request.status==(local&&confirm?200:403));
+   assert(!prefs.pending&&prefs.writes==1);
+  }
+  busaApi_rainmakerStatus(request);assert(request.status==200&&request.noStore);
+  assert(request.body.find("\"ble\":\"off\"")!=String::npos);
+  assert(request.body.find("\"available\":false")!=String::npos);
+  assert(request.body.find(cloud?"\"rainmaker\":\"running\"":"\"rainmaker\":\"stopped\"")!=String::npos);
+ }
 }
-''','credential_sync')
+''','retired_ble_policy')
 
-# Integration: these requests survive a pending-image boot, but cannot reboot it early.
-assert 'busaRmPairDeferred=busaNvsReady&&prefs.getBool("rmPairNext",false)&&busaOtaPendingVerification();' in MAIN
-assert 'if(busaNvsReady&&prefs.getBool("rmPairNext",false)&&!busaRmPairDeferred)' in MAIN
-assert 'if(busaRmStartRequested&&!busaOtaPendingVerification())' in MAIN
-assert 'if(busaRmPairDeferred&&!busaOtaPendingVerification())busaRmStartRequested=true;' in MAIN
-assert 'const bool paired=busaRmBleCredentialsAccepted&&busaRmBleEnded;' in MAIN
+# Integration: a stale request cannot start BLE or interrupt a pending OTA boot.
+setup=MAIN[MAIN.index('void setup(){'):MAIN.index('void loop(){')]
+assert setup.index('busaCancelRetiredBleRequest();')<setup.index('busaConfirmRunningImage(busaNvsReady&&wifiRunning)')
+assert MAIN.count('prefs.putBool("rmPairNext",false)')==1
+assert 'prefs.putBool("rmPairNext",true)' not in MAIN
+assert 'busaRmPairDeferred' not in MAIN and 'busaRmBleBootMode' not in MAIN and 'bleRestartAt' not in MAIN
+assert 'WiFiProv' not in RAIN and 'WIFI_PROV_SCHEME_BLE' not in RAIN
+assert 'busaRainMakerProvision' not in MAIN+RAIN and 'busaRmProvisionEvent' not in MAIN+RAIN
 assert 'esp_ota_set_boot_partition(' not in MAIN
-assert 'PROV_BUSA_%04X' in MAIN and 'PROV_BUSA_%04X' in RAIN
 assert 'RMaker.enableOTA(' not in RAIN
-assert 'millis()-busaRmBleSessionAt>=8000' not in MAIN
-assert 'PoP %s' not in RAIN
+assert 'busaRainMakerStart();' in MAIN and 'busaRainMakerPoll(now)' in MAIN
+assert 'busaRmAutoCloud' in MAIN and 'prefs.getBool("rmCloudOn",false)' in MAIN
+assert 'bluetooth_available' in MAIN
+assert 'data-stab-btn="7"' not in MAIN and 'data-stab="7"' not in MAIN
+assert 'rainmakerRefreshStatus' not in MAIN and "get('rmStart')" not in MAIN
+for path in ('/api/rainmaker/enable','/api/rainmaker/disable','/api/rainmaker/status'):
+    assert path in MAIN  # Legacy clients receive a deterministic retired response.
+UI=(ROOT/'firmware/BUSA_Display_N4R8/BUSA_TouchUI.h').read_text()
+assert 'Bluetooth · RainMaker' not in UI and 'Route::rainmakerEnable' not in UI
+assert 'Route::rainmakerDisable' not in UI and 'Route::rainmakerStatus' not in UI
+assert 'if(id==407)return;' in UI
+assert '400,401,402,403,408,405,406,404,412' in UI
+assert 'i<9' in UI[UI.index('void settings(){'):UI.index('static void dropdownOpened')]
 
 # Legacy build entry points must be repeatable validators, never hidden code changes.
 before={p:p.read_bytes() for p in SKETCH.iterdir() if p.is_file()}
@@ -167,4 +172,4 @@ for _ in range(2):
     for script in ['ble_cold_start_patch.py','ble_official_provisioning.py','busa_ble_ota_stability.py']:
         subprocess.run(['python3','ci/'+script],cwd=ROOT,check=True,env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1'},stdout=subprocess.DEVNULL)
 assert before=={p:p.read_bytes() for p in SKETCH.iterdir() if p.is_file()}
-print('PASS real FIX3 helpers: official BLE events, stop-once, END wait, startup/cleanup timeouts, rollover, OTA pending/valid/error states, no boot reselection, credential sync/rollback, source-preserving build validators')
+print('PASS BLE retired: local/remote API policy, stale NVS cancellation, both menus, unchanged OTA boot policy and read-only validators')

@@ -1391,9 +1391,8 @@ String statusJSON(){
     ",\"selected\":"+quoteJson(busaOtaBoot)+
     ",\"verification_rc\":"+String((int)busaOtaConfirmResult)+
     ",\"selection_rc\":"+String((int)busaOtaSelectResult)+"}";
-  // Normal operation intentionally has BLE switched off. Last BLE outcome
-  // persists independently of this live field.
-  s+=",\"bluetooth_enabled\":false";
+  // BLE provisioning has been retired; historical outcomes remain available.
+  s+=",\"bluetooth_enabled\":false,\"bluetooth_available\":false";
   s+=",\"ble_last_stage\":"+quoteJson(prefs.getString("rmStage","IDLE"));
   s+=",\"google\":"+cloudJSON();
   s+=",\"network_indicators\":{\"internet\":"+(googleInternet==1?String("true"):String("false"));
@@ -2721,7 +2720,6 @@ html:root.busaDesign section.holoHome.busaApprovedHome003 .approvedTemp.temp2 st
 <button type="button" data-stab-btn="1" class="approvedMenuItem"><span class="approvedMenuIcon"><svg class="uiIcon" width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M2 8c6-5 14-5 20 0M5 12c4-4 10-4 14 0M8 16c2-2 6-2 8 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg></span><span>Wi-Fi</span><span class="approvedArrow">›</span></button>
 <button type="button" data-stab-btn="2" class="approvedMenuItem"><span class="approvedMenuIcon"><svg class="uiIcon" width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2m9.8 9.8 2.2 2.2M4.9 19.1l2.2-2.2m9.8-9.8 2.2-2.2"/></svg></span><span>Экран</span><span class="approvedArrow">›</span></button>
 <button type="button" data-stab-btn="3" class="approvedMenuItem"><span class="approvedMenuIcon"><svg class="uiIcon" width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M7 19h11a4 4 0 0 0 .5-8A6.5 6.5 0 0 0 6 11a4 4 0 0 0 1 8z"/></svg></span><span>Google</span><span class="approvedArrow">›</span></button>
-<button type="button" data-stab-btn="7" class="approvedMenuItem"><span class="approvedMenuIcon"><svg class="uiIcon" width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="m7 7 10 10-5 4V3l5 4L7 17"/></svg></span><span>Bluetooth · RainMaker</span><span class="approvedArrow">›</span></button>
 <button type="button" data-stab-btn="5" class="approvedMenuItem"><span class="approvedMenuIcon"><svg class="uiIcon" width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 18v3h16v-3"/></svg></span><span>Обновление ПО</span><span class="approvedArrow">›</span></button>
 <button type="button" data-stab-btn="8" class="approvedMenuItem"><span class="approvedMenuIcon">▤</span><span>Журнал событий</span><span class="approvedArrow">›</span></button>
 <button type="button" data-stab-btn="6" class="approvedMenuItem"><span class="approvedMenuIcon"><svg class="uiIcon" width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M3 18h4l3-8 4 6 3-4h4"/><circle cx="12" cy="12" r="10"/></svg></span><span>Диагностика</span><span class="approvedArrow">›</span></button>
@@ -2772,16 +2770,6 @@ html:root.busaDesign section.holoHome.busaApprovedHome003 .approvedTemp.temp2 st
 <button id="googleTest" type="button" class="full">Проверить отправку диагностики</button>
 <button id="googleStop" type="button" class="full">Отключить передачу в Google</button>
 <p id="googleResult" role="status" class="hint">—</p></div>
-
-<div class="card settingCard" data-stab="7" hidden><h2>Bluetooth · ESP RainMaker</h2>
-<div class="row">Состояние Bluetooth <b id="rmState">ПРОВЕРКА</b></div>
-<div class="row">Имя устройства БУСА <b id="rmService">—</b></div>
-<div class="row">Пароль сопряжения (PoP) <b>123456789</b></div>
-<p class="hint">БУСА передаёт сигнал BLE, а iPhone находит её в ESP RainMaker. Сопряжение необходимо один раз.</p>
-<button type="button" class="full" id="rmStart">Включить Bluetooth · Сопряжение</button>
-<button type="button" class="full" id="rmStop">Отключить Bluetooth</button>
-<button type="button" class="full" id="rmCheck">Обновить состояние Bluetooth</button>
-<p id="rmMessage" class="hint" role="status">Рабочий Wi-Fi сохранён. На время первого BLE-сопряжения локальная сеть БУСА может временно исчезнуть; после завершения или через 3 минуты она восстановится.</p></div>
 
 <div class="card settingCard" data-stab="4" hidden><h2>О системе</h2>
 <div class="row">Подключение к Wi-Fi <b id="aboutWifi">—</b></div>
@@ -2976,6 +2964,7 @@ function page(n,send=true){
  if(send)message('Открыт раздел: '+({0:'Главная',1:'Температуры',2:'Вода и отбор',3:'Графики',7:'Калькулятор',5:'Настройки'}[visible]||'Настройки'));
 }
 function settingsTab(n,send=true){
+ if(n===7)n=-1;
  const previous=settingsActive;
  settingsActive=n;
  get('settingsMenu').hidden=n!==-1;
@@ -2983,10 +2972,9 @@ function settingsTab(n,send=true){
  document.querySelectorAll('.settingCard').forEach(e=>e.hidden=Number(e.dataset.stab)!==n);
  document.querySelectorAll('[data-stab-btn]').forEach(e=>e.classList.toggle('on',Number(e.dataset.stabBtn)===n));
  if(n===1&&previous!==1)wifiRefreshNetworks();
- if(n===7&&previous!==7)rainmakerRefreshStatus();
  if(n===8)refreshWebEvents();
  if(n===9&&previous!==9){waterPplInitialized=false;collectionPplInitialized=false;liquidTab('collection');}
- if(send&&n!==-1)message('Открыты настройки: '+({0:'Температура',1:'Wi-Fi',2:'Экран',3:'Google',4:'О системе',5:'Обновление ПО',6:'Диагностика',7:'Bluetooth',8:'Журнал событий',9:'Отбор и вода'}[n]||'Настройки'));
+ if(send&&n!==-1)message('Открыты настройки: '+({0:'Температура',1:'Wi-Fi',2:'Экран',3:'Google',4:'О системе',5:'Обновление ПО',6:'Диагностика',8:'Журнал событий',9:'Отбор и вода'}[n]||'Настройки'));
  // Local settings stay in browser; physical TFT navigation is independent.
 }
 get('settingsBack').onclick=()=>{
@@ -3111,49 +3099,6 @@ get('tftTheme').onclick=async()=>{
   if(r.ok){document.documentElement.dataset.theme=mode==='1'?'dark':mode==='2'?'system':'light';if(active===3)graphs();}
  }catch(e){get('tftThemeStatus').textContent='Ошибка: '+e.message}
 };
-async function rainmakerRefreshStatus(){
- try{
-  const resp=await fetch('/api/rainmaker/status',{cache:'no-store',signal:AbortSignal.timeout(6500)});
-  if(!resp.ok)throw Error('HTTP '+resp.status);
-  const d=await resp.json();
-  const active=d.ble==='advertising'||d.ble==='starting'||d.ble==='stopping';
-  get('rmState').textContent=d.ble==='advertising'?'ВКЛ · ОЖИДАЕТ iPHONE':
-    d.ble==='starting'?'ЗАПУСКАЕТСЯ':d.ble==='stopping'?'ВЫКЛЮЧАЕТСЯ':
-    d.ble==='done'?'СОПРЯЖЕНИЕ ЗАВЕРШЕНО':d.ble==='error'?'ОШИБКА':'ВЫКЛ';
-  get('rmService').textContent=d.service||'BUSA_XXXX';
-  get('rmStart').disabled=active||d.ble==='done';
-  get('rmStop').disabled=!active;
-  if(d.feedback)get('rmMessage').textContent=d.feedback;
- }catch(e){
-  get('rmState').textContent='НЕТ СВЯЗИ С БУСА';
-  get('rmMessage').textContent='Во время BLE-сопряжения локальная Wi-Fi сеть временно недоступна. Открой ESP RainMaker и добавь устройство; после сопряжения сеть восстановится.';
- }
-}
-get('rmStart').onclick=async function(){
- this.disabled=true;get('rmState').textContent='ЗАПУСКАЕТСЯ';
- get('rmMessage').textContent='Включаю Bluetooth. Дальше открой ESP RainMaker → Добавить устройство → Bluetooth, выбери PROV_BUSA_XXXX и введи 123456789.';
- try{
-  const resp=await fetch('/api/rainmaker/enable',{method:'POST',
-    body:new URLSearchParams({confirm:'YES'}),cache:'no-store',signal:AbortSignal.timeout(7000)});
-  const d=await resp.json();
-  if(!resp.ok)throw Error(d.error||'HTTP '+resp.status);
-  get('rmMessage').textContent='Запуск принят. Перейди в ESP RainMaker на iPhone. Пароль BLE: 123456789. Временный разрыв локального Wi-Fi возможен.';
- }catch(e){
-  get('rmMessage').textContent='Ошибка запуска: '+e.message;this.disabled=false;
- }
-};
-get('rmStop').onclick=async function(){
- this.disabled=true;
- try{
-  const resp=await fetch('/api/rainmaker/disable',{method:'POST',
-    body:new URLSearchParams({confirm:'YES'}),cache:'no-store',signal:AbortSignal.timeout(7000)});
-  const d=await resp.json();
-  if(!resp.ok)throw Error(d.error||'HTTP '+resp.status);
-  get('rmMessage').textContent='Команда отключения BLE принята. Локальная сеть БУСА останется/станет доступной.';
- }catch(e){get('rmMessage').textContent='Ошибка отключения: '+e.message}
- await rainmakerRefreshStatus();
-};
-get('rmCheck').onclick=()=>rainmakerRefreshStatus();
 async function saveWaterPpl(value){
   const status=get('waterPplResult'),button=get('waterPplSave'),reset=get('waterPplPassport');
   const numeric=Number(value);
@@ -3867,32 +3812,12 @@ void readConsole(){
   }
 }
 #include "BUSA_RainMaker.h"
-static bool busaRmBleBootMode=false;
 static bool busaRmAutoCloud=false;
 static uint32_t busaRmCloudBootAt=0;
-static bool busaRmBleBootError=false;
 #include "BUSA_OtaBoot.h"
-#include "BUSA_BleBootRecovery.h"
-static bool busaRmPairDeferred=false;
-// The local app has its own Wi-Fi Preferences. Sync only a successful explicit
-// provisioning result, on the main task, without printing credentials.
-static bool busaSaveProvisionedStation(){
-  wifi_config_t cfg={};
-  if(esp_wifi_get_config(WIFI_IF_STA,&cfg)!=ESP_OK)return false;
-  char ssid[33]={},password[65]={};
-  memcpy(ssid,cfg.sta.ssid,strnlen((const char*)cfg.sta.ssid,sizeof(cfg.sta.ssid)));
-  memcpy(password,cfg.sta.password,strnlen((const char*)cfg.sta.password,sizeof(cfg.sta.password)));
-  const String nextSsid(ssid),nextPass(password);
-  // Preserve the local app's existing supported network/password constraints.
-  if(nextSsid.isEmpty()||nextPass.length()<8||nextPass.length()>63)return false;
-  const String oldSsid=prefs.getString("ssid",""),oldPass=prefs.getString("pass","");
-  prefs.putString("ssid",nextSsid);prefs.putString("pass",nextPass);
-  const bool saved=prefs.getString("ssid","")==nextSsid&&prefs.getString("pass","")==nextPass;
-  if(!saved){prefs.putString("ssid",oldSsid);prefs.putString("pass",oldPass);}
-  // staOff is deliberately untouched: never override an explicit local STA-off choice.
-  return saved;
+static void busaCancelRetiredBleRequest(){
+  if(busaNvsReady&&prefs.getBool("rmPairNext",false))prefs.putBool("rmPairNext",false);
 }
-
 
 static void busaApi_waterCoefficient(BusaLocalRequest& server){
   const auto apClient=[&server](){return server.local();};
@@ -4147,63 +4072,28 @@ static void busaApi_chartHistory(BusaLocalRequest& server){
 }
 
 static void busaApi_rainmakerEnable(BusaLocalRequest& server){
-  const auto apClient=[&server](){return server.local();};
-    if(!apClient() || server.arg("confirm")!="YES"){
+    if(!server.local()||server.arg("confirm")!="YES"){
       server.send(403,"application/json","{\"error\":\"local AP confirmation required\"}");return;
     }
-    if(busaOtaPendingVerification()){
-      server.send(409,"application/json","{\"error\":\"running image is not confirmed\"}");return;
-    }
-    if(otaActive||busaWifiScanRunning){
-      server.send(409,"application/json","{\"error\":\"OTA or Wi-Fi scan busy\"}");return;
-    }
-    if(busaRmBleSessionStarted||busaRmStartRequested){
-      server.send(200,"application/json","{\"bluetooth\":\"already_requested\"}");return;
-    }
-    if(busaRmBleEverCompleted){
-      server.send(409,"application/json","{\"error\":\"already paired; reboot device for a new BLE session\"}");return;
-    }
-    if(!prefs.putBool("rmPairNext",true)){
-      server.send(500,"application/json","{\"error\":\"pairing request was not saved\"}");return;
-    }
-    prefs.putString("rmStage","BLE_REQUESTED");
-    busaRmStartRequested=true;
-    busaRmBleSessionRequested=true;
-    busaRmBleFeedback="Запуск BLE по запросу из локального приложения";
-    server.sendHeader("Cache-Control","no-store");
-    server.send(202,"application/json","{\"bluetooth\":\"starting\",\"pop\":\"123456789\",\"duration_sec\":180}");
+    server.send(410,"application/json","{\"error\":\"Bluetooth disabled\"}");
 }
 
 static void busaApi_rainmakerDisable(BusaLocalRequest& server){
-  const auto apClient=[&server](){return server.local();};
-    if(!apClient() || server.arg("confirm")!="YES"){
+    if(!server.local()||server.arg("confirm")!="YES"){
       server.send(403,"application/json","{\"error\":\"local AP confirmation required\"}");return;
     }
-    // The AP can be temporarily absent during BLE pairing, so the timeout
-    // also stops BLE when a stop request cannot be submitted over Wi-Fi.
-    if(!busaRmBleSessionStarted){
-      busaRmStartRequested=false;busaRmBleSessionRequested=false;
-      busaRmBleFeedback="Bluetooth выключен";
-      server.send(200,"application/json","{\"bluetooth\":\"off\"}");return;
-    }
-    busaRmBleTimeoutPending=true;
-    server.send(202,"application/json","{\"bluetooth\":\"stopping\"}");
+    server.send(200,"application/json","{\"bluetooth\":\"off\"}");
 }
 
 static void busaApi_rainmakerStatus(BusaLocalRequest& server){
-    const String ble=busaRmBleSessionStarted?
-      (busaRmBleEnded||busaRmBleTimeoutPending?"stopping":
-       (busaRmBleAdvertising?"advertising":"starting")):
-      (busaRmBleEverCompleted?"done":"off");
-    const String state=busaRmStarted?"running":(busaRmStartRequested?"requested":"stopped");
+    const String state=busaRmStarted?"running":"stopped";
     server.sendHeader("Cache-Control","no-store");
     server.send(200,"application/json",String("{\"rainmaker\":")+quoteJson(state)+
-       ",\"ble\":"+quoteJson(ble)+
-       ",\"feedback\":"+quoteJson(busaRmBleFeedback)+
+       ",\"ble\":\"off\",\"feedback\":\"Bluetooth отключён\",\"available\":false"+
        ",\"last_stage\":"+quoteJson(prefs.getString("rmStage","IDLE"))+
        ",\"telemetry\":"+busaRainMakerTelemetryJSON()+
        ",\"automatic_start\":false,\"service\":"+quoteJson(busaRmService)+
-       ",\"pop\":\"123456789\"}");
+       ",\"pop\":\"\"}");
 }
 
 static void busaApi_keypadStart(BusaLocalRequest& server){
@@ -4362,19 +4252,7 @@ void setup(){
    waterPulsesPerLitre=BusaWater::validPulsesPerLitre(savedWaterPpl)?savedWaterPpl:BusaWater::kPassportPulsesPerLitre;
    waterCoefficientManual=busaNvsReady && prefs.isKey("waterPpl") && BusaWater::validPulsesPerLitre(savedWaterPpl) && fabsf(savedWaterPpl-BusaWater::kPassportPulsesPerLitre)>0.05f;
    busaCalcLoadGeometry();
-  // A pending OTA must first pass the normal local boot self-test. Keep the
-  // request in NVS; confirm below, then reboot into the existing isolated BLE mode.
-  busaRmPairDeferred=busaNvsReady&&prefs.getBool("rmPairNext",false)&&busaOtaPendingVerification();
-  if(busaNvsReady&&prefs.getBool("rmPairNext",false)&&!busaRmPairDeferred){
-    prefs.putBool("rmPairNext",false);
-    prefs.putString("rmStage","BLE_BOOT");
-    busaRmBleBootMode=true;
-    busaRmBleSessionAt=millis();
-    busaRainMakerStart();
-    if(busaRmStarted)busaRainMakerProvision();
-    else {prefs.putString("rmStage","BLE_RMAKER_ERROR");busaRmBleBootError=true;}
-    return;
-  }
+  busaCancelRetiredBleRequest();
   const esp_reset_reason_t resetReason=esp_reset_reason();
   const bool cloudCrash=resetReason==ESP_RST_PANIC||resetReason==ESP_RST_INT_WDT||
     resetReason==ESP_RST_TASK_WDT||resetReason==ESP_RST_WDT||resetReason==ESP_RST_BROWNOUT;
@@ -4747,7 +4625,6 @@ void setup(){
   server.startWorker();
   Serial.printf("HTTP worker %s\n",server.workerEnabled()?"OK":"FALLBACK");
   busaConfirmRunningImage(busaNvsReady&&wifiRunning);
-  if(busaRmPairDeferred&&!busaOtaPendingVerification())busaRmStartRequested=true;
   busaReportStage("HTTP_READY");
   // Never do a full I2C address scan inside setup.
   busaReportStage("I2C_BEGIN");
@@ -4763,33 +4640,9 @@ void setup(){
   busaSetupDoneMs=millis()-busaBootAt;
   busaReportStage("SETUP_DONE");
   Serial.printf("BUSA SETUP DONE ms=%lu K1-K4 sound-only\n",(unsigned long)busaSetupDoneMs);
-  Serial0.println("BUSA CORE STABLE: GUITION + AP first; RainMaker explicit pairing; credentials hidden");
+  Serial0.println("BUSA CORE STABLE: GUITION + AP first; BLE disabled; credentials hidden");
 }
 void loop(){
-  if(busaRmBleBootMode){
-    static BusaBleBootRecovery recovery;
-    static bool advertisementRecorded=false;
-    if(busaRmBleAdvertising&&!advertisementRecorded){
-      advertisementRecorded=true;prefs.putString("rmStage","BLE_ADVERTISING");
-    }
-    const auto action=recovery.tick(millis(),busaRmBleSessionAt,
-      busaRmBleAdvertising.load(),busaRmBleEnded.load(),busaRmBleBootError);
-    if(action.stop)busaRmStopProvisioning();
-    if(action.restart){
-      const bool paired=busaRmBleCredentialsAccepted&&busaRmBleEnded;
-      const bool saved=paired&&busaSaveProvisionedStation();
-      prefs.putBool("rmCloudOn",saved);prefs.putBool("rmCloudBusy",false);
-      if(saved)prefs.putString("rmStage","PAIRED");
-      else if(paired)prefs.putString("rmStage","BLE_CONFIG_SAVE_ERROR");
-      else if(busaRmBleBootError)prefs.putString("rmStage","BLE_RMAKER_ERROR");
-      else if(recovery.stopTimeout)prefs.putString("rmStage","BLE_STOP_TIMEOUT");
-      else if(recovery.noAdvertisement)prefs.putString("rmStage","BLE_NOT_ADVERTISING");
-      else if(busaRmBleCredentialsRejected)prefs.putString("rmStage","BLE_CREDENTIALS_REJECTED");
-      else prefs.putString("rmStage","BLE_TIMEOUT");
-      soundOutputsOff();ESP.restart();
-    }
-    delay(20);return;
-  }
   uint32_t now=millis();
   const uint32_t tickStart=now;
   busaLoopProfile.begin(tickStart);
@@ -4841,18 +4694,8 @@ void loop(){
   busaLoopProfile.mark(busa_perf::tft,millis());
   if(busa_display_ota::busy())busa_display_link::poll();
   busaLoopProfile.mark(busa_perf::uart,millis());
-  // Pairing uses a clean boot. The original Wi-Fi procedures are untouched.
-  static uint32_t bleRestartAt=0;
-  if(busaRmStartRequested&&!busaOtaPendingVerification()){
-    busaRmStartRequested=false;
-    bleRestartAt=millis();
-  }
-  if(bleRestartAt && elapsed(millis(),bleRestartAt,1400)&&!otaActive&&!otaRestart){
-    soundOutputsOff();
-    ESP.restart();
-  }
   static bool busaCloudAttempted=false;
-  if(busaRmAutoCloud && !busaCloudAttempted && !busaRmStartRequested && !bleRestartAt && !busaOtaPendingVerification() &&
+  if(busaRmAutoCloud && !busaCloudAttempted && !busaOtaPendingVerification() &&
      elapsed(millis(),busaBootAt,20000) && WiFi.status()==WL_CONNECTED &&
      !otaActive && !busaWifiScanRunning){
     busaCloudAttempted=true;

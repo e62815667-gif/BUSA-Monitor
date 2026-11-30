@@ -27,7 +27,8 @@ else:
  for sig,digest in critical.items():
   assert hashlib.sha256(function(original,sig).encode()).hexdigest()==digest,sig
 s=(sketch/'BUSA_RainMaker.h').read_text()
-start=s[s.index('static void busaRainMakerStart(){'):s.index('static void busaRainMakerProvision(){')]
+retired='static void busaRainMakerProvision(){' not in s
+start=s[s.index('static void busaRainMakerStart(){'):s.index('// Apply only writes accepted' if retired else 'static void busaRainMakerProvision(){')]
 if calc:start=start.replace('  busaRmAddCalculators(node);\n','').replace('busaRmScreen,RM_PAGE,(int)currentPage,0,7','busaRmScreen,RM_PAGE,(int)currentPage,0,6')
 # CALC4 intentionally groups existing settings into one Device; normalize only
 # those exact authorized substitutions before comparing the full FIX3 startup.
@@ -37,5 +38,11 @@ if 'RM-CALC4-' in original:
  start=start.replace('busaRmHealth=busaRmScreen;','busaRmHealth=new Device("Состояние БУСА","esp.device.sensor");')
  start=start.replace('    busaRmScreen->addCb(busaRmWrite);','    busaRmScreen->addCb(busaRmWrite);\n    node.addDevice(*busaRmScreen);')
  start=start.replace('    busaRmKeys->addCb(busaRmWrite);','    busaRmKeys->addCb(busaRmWrite);\n    node.addDevice(*busaRmKeys);')
-assert start.replace('  busaRmTelemetryInit();\n','')==(root/'tests/fixtures/rm_fix3_start.cpp').read_text(),'Registered device/parameter schema or startup changed'
+expected=(root/'tests/fixtures/rm_fix3_start.cpp').read_text()
+if retired:
+ begin=expected.index('  // Approved fixed RainMaker BLE proof-of-possession')
+ end=expected.index('  Node node=RMaker.initNode(',begin)
+ expected=expected[:begin]+expected[end:]
+ expected=expected.replace('  WiFi.onEvent(busaRmProvisionEvent);\n','')
+assert start.replace('  busaRmTelemetryInit();\n','')==expected,'Registered device/parameter schema or startup changed'
 print('PASS preservation: original hardware/partition/BLE/OTA/RainMaker contracts; UI12 audited sensor/Google/remote-save/pulse fixes explicitly pinned and tested' if audited['files'] else ('PASS preserved hardware/Google/BLE/OTA/partitions/NVS; critical Main functions; unchanged RainMaker schema/startup; authorized calculator UI additions' if calc else 'PASS FIX3 preservation'))

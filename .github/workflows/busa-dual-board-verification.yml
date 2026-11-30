@@ -50,6 +50,7 @@ jobs:
           /tmp/busa-ir-keys
           python3 -B tests/test_hw2_contract.py
           python3 -B tests/test_latency_contract.py
+          python3 -B tests/test_ble_ota.py
           python3 -B tests/test_main_firmware_name.py
           python3 -B tests/test_ui6_history.py
           python3 -B tests/test_chart_capture_schedule.py
@@ -234,7 +235,7 @@ jobs:
           assert data[0]==0xe9 and data[0x10000:0x10000+len(app)]==app
           assert 60000<len(app)<=0x1c0000 and len(data)<=0x1d0000
           major='5' if os.environ['CORE_VERSION']=='3.0.0' else '4'
-          assert ('BUSA-DISPLAY-N4R8-OTA1-BD2-I'+major+'-P2-N6-HW2').encode() in app
+          assert ('BUSA-DISPLAY-N4R8-OTA1-BD2-I'+major+'-P3-N6-HW2').encode() in app
           assert b'[BOOT] FIRST_FRAME OK' in app
           assert b'[BOOT] PSRAM ' in app
           assert b'[BOOT] LCD GEOMETRY ' in app
