@@ -78,7 +78,7 @@ static void handleApi(const Frame& f){
 static bool linkActive(){return ready&&haveDiagnostic&&uint32_t(millis()-lastDiagnostic)<=staleMs;}
 static bool lcdInitialized(){return linkActive()&&metrics[lcdInit]==1;}
 static bool keypadCapable(){const size_t n=strlen(displayFirmware);return linkActive()&&n>=4&&!strcmp(displayFirmware+n-4,"-HW2");}
-static bool nav5Capable(){const size_t n=strlen(displayFirmware);return keypadCapable()&&n>=7&&!strcmp(displayFirmware+n-7,"-N5-HW2");}
+static bool nav5Capable(){const size_t n=strlen(displayFirmware);return keypadCapable()&&n>=7&&(!strcmp(displayFirmware+n-7,"-N5-HW2")||!strcmp(displayFirmware+n-7,"-N6-HW2"));}
 static bool nav4Capable(){const size_t n=strlen(displayFirmware);return nav5Capable()||(keypadCapable()&&n>=7&&!strcmp(displayFirmware+n-7,"-N4-HW2"));}
 static bool compactStatusCapable(){const size_t n=strlen(displayFirmware);return nav4Capable()||(keypadCapable()&&n>=7&&!strcmp(displayFirmware+n-7,"-N3-HW2"));}
 static bool otaCapable(){return ready&&haveDiagnostic&&uint32_t(millis()-lastDiagnostic)<=staleMs&&strncmp(displayFirmware,busa_ota::displayFamily,strlen(busa_ota::displayFamily))==0;}
@@ -125,6 +125,9 @@ static String diagnosticJSON(){
     s+=!ready?"INIT_FAILED":!haveDiagnostic?"WAITING":age>staleMs?"STALE":"CONNECTED";
     s+="\",\"age_ms\":"+ (haveDiagnostic?String(age):String("null"));
     s+=",\"firmware\":"+(haveDiagnostic?String("\"")+displayFirmware+"\"":String("null"));
+    s+=",\"main_uart_configured_baud\":"+String(baud);
+    s+=",\"main_uart_compat_revision\":1";
+    s+=",\"main_uart_compact_status\":"+String(compactStatusCapable()?"true":"false");
     s+=",\"main_uart_rx\":"+String(decoder.counters.rx);
     s+=",\"main_uart_tx\":"+String(tx);
     s+=",\"main_uart_crc_errors\":"+String(decoder.counters.crcErrors);
