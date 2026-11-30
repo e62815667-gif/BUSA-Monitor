@@ -158,11 +158,7 @@ private:
     static void event(lv_event_t* e){
         auto* self=static_cast<Interface*>(lv_event_get_user_data(e));
         auto* o=lv_event_get_target(e);int id=int(reinterpret_cast<intptr_t>(lv_obj_get_user_data(o)));
-        self->cancelKeyEdit(false);
-        const uint32_t generation=self->viewGeneration_;
-        if(id<100||id>=106){self->sectionEntered_=true;self->focusObject(o);}
-        self->action(id);
-        if(self->sectionEntered_&&generation!=self->viewGeneration_)self->focusAction(id);
+        self->activateButton(o,id);
     }
     static void textFocus(lv_event_t* e){
         auto* self=static_cast<Interface*>(lv_event_get_user_data(e));auto* ta=lv_event_get_target(e);
@@ -649,17 +645,47 @@ private:
         lv_label_set_long_mode(resultLabel_,LV_LABEL_LONG_WRAP);lv_obj_set_style_text_letter_space(resultLabel_,0,0);lv_obj_set_style_text_line_space(resultLabel_,0,0);
         auto* r=row(body_,26);button(r,"Предыдущая",410,152);pageCounter_=smallLabel(r,"1 / 1");button(r,"Следующая",411,152);
     }
+    static constexpr int settingsRightWidth=180;
+    void settingsHeader(const char* title){
+        auto* top=row(body_,26);label(top,title);button(top,"Все настройки",409,settingsRightWidth);
+    }
+    void wifiNetworkRow(){
+        auto* r=row(body_,26);live_[0]=smallLabel(r,"—");lv_obj_set_width(live_[0],280);lv_label_set_long_mode(live_[0],LV_LABEL_LONG_DOT);
+        button(r,"Обновить список",203,settingsRightWidth);
+    }
+    void styleWifiDropdown(lv_obj_t* obj){
+        lv_obj_set_style_bg_opa(obj,LV_OPA_COVER,LV_PART_MAIN);
+        lv_obj_set_style_radius(obj,6,LV_PART_MAIN);lv_obj_set_style_border_width(obj,1,LV_PART_MAIN);
+        lv_obj_set_style_bg_color(obj,color(surface()),LV_PART_MAIN);glass(obj);
+        lv_obj_set_style_text_color(obj,color(ink()),LV_PART_MAIN);
+        lv_obj_set_style_border_color(obj,color(line()),LV_PART_MAIN);
+    }
+    void styleWifiList(lv_obj_t* list){
+        if(!list)return;
+        lv_obj_set_style_bg_color(list,color(paper()),LV_PART_MAIN);lv_obj_set_style_bg_opa(list,LV_OPA_COVER,LV_PART_MAIN);
+        lv_obj_set_style_text_color(list,color(ink()),LV_PART_MAIN);lv_obj_set_style_text_font(list,&busa_font,LV_PART_MAIN);
+        lv_obj_set_style_border_color(list,color(line()),LV_PART_MAIN);lv_obj_set_style_border_width(list,1,LV_PART_MAIN);
+        lv_obj_set_style_radius(list,6,LV_PART_MAIN);lv_obj_set_style_shadow_width(list,0,LV_PART_MAIN);
+        lv_obj_set_style_bg_color(list,color(accent()),LV_PART_SCROLLBAR);lv_obj_set_style_bg_opa(list,LV_OPA_COVER,LV_PART_SCROLLBAR);
+        for(lv_style_selector_t state:{lv_style_selector_t(LV_STATE_DEFAULT),lv_style_selector_t(LV_STATE_CHECKED),lv_style_selector_t(LV_STATE_PRESSED),lv_style_selector_t(LV_STATE_CHECKED|LV_STATE_PRESSED)}){
+            auto part=LV_PART_SELECTED|state;
+            lv_obj_set_style_bg_color(list,color(theme_==0?0xcbeed7:selectionColor()),part);
+            lv_obj_set_style_bg_opa(list,LV_OPA_COVER,part);
+            lv_obj_set_style_text_color(list,color(theme_==0?ink():0xffffff),part);
+            lv_obj_set_style_text_font(list,&busa_font,part);
+        }
+    }
     void settings(){
         if(sub_==7)sub_=-1;
         if(sub_<0){label(body_,"НАСТРОЙКИ");static const char* names[]={"Температура","Wi-Fi","Экран","Google","Обновление ПО","Журнал событий","Диагностика","О системе","Отбор и вода"};
             static const int ids[]={400,401,402,403,408,405,406,404,412};
             for(int i=0;i<9;){auto* r=row(body_,27);for(int col=0;col<2&&i<9;++col,++i)button(r,names[i],ids[i],235);}return;}
         static const char* title[]={"Температура","Wi-Fi","Экран","Google","О системе","Журнал событий","Диагностика","","Обновление ПО","Отбор и вода"};
-        auto* top=row(body_,26);label(top,title[sub_]);button(top,"Все настройки",409,132);
+        settingsHeader(title[sub_]);
         const auto& d=session_.snapshot();
         if(sub_==0){static const int order[]={0,2,1,3};for(int i=0;i<4;){auto* r=row(body_,42);for(int col=0;col<2;++col,++i){int k=order[i];fields_[k]=field(r,k==3?"Авария":sensor(k),value(d["calibration_offsets"][k]),true,false,235);}}button(body_,"Сохранить поправки",202);}
-        else if(sub_==1){auto* r=row(body_,26);live_[0]=smallLabel(r,"—");lv_obj_set_width(live_[0],280);lv_label_set_long_mode(live_[0],LV_LABEL_LONG_DOT);button(r,"Обновить список",203,180);
-            wifiList_=lv_dropdown_create(body_);lv_obj_set_size(wifiList_,LV_PCT(100),26);lv_obj_set_style_pad_ver(wifiList_,3,LV_PART_MAIN);lv_obj_set_style_text_font(wifiList_,&busa_font,LV_PART_MAIN);lv_obj_set_style_bg_color(wifiList_,color(surface()),LV_PART_MAIN);lv_obj_set_style_text_color(wifiList_,color(ink()),LV_PART_MAIN);lv_obj_set_style_border_color(wifiList_,color(line()),LV_PART_MAIN);lv_obj_set_style_text_font(wifiList_,LV_FONT_DEFAULT,LV_PART_INDICATOR);lv_dropdown_set_options(wifiList_,"Обновите список");registerKey(wifiList_,2,0);
+        else if(sub_==1){wifiNetworkRow();
+            wifiList_=lv_dropdown_create(body_);lv_obj_set_size(wifiList_,LV_PCT(100),26);lv_obj_set_style_pad_ver(wifiList_,3,LV_PART_MAIN);lv_obj_set_style_text_font(wifiList_,&busa_font,LV_PART_MAIN);styleWifiDropdown(wifiList_);lv_obj_set_style_text_font(wifiList_,LV_FONT_DEFAULT,LV_PART_INDICATOR);lv_dropdown_set_options(wifiList_,"Обновите список");registerKey(wifiList_,2,0);
             lv_obj_add_event_cb(wifiList_,dropdownOpened,LV_EVENT_READY,this);lv_obj_add_event_cb(wifiList_,dropdownChanged,LV_EVENT_VALUE_CHANGED,this);fields_[0]=field(body_,"Пароль","",false,true);lv_textarea_set_max_length(fields_[0],63);
             auto* b=row(body_,26);button(b,"Подключить",204,235);button(b,"Отключить",205,235);}
         else if(sub_==2){auto* r=row(body_,26);currentMode(button(r,"Светлая",206,235),requestedTheme_==0);currentMode(button(r,"Тёмная",207,235),requestedTheme_==1);currentMode(button(body_,"Системная · утверждённые рисунки БУСА",208),requestedTheme_==2);button(body_,"Применить и сохранить тему",221);button(body_,"Калибровка сенсора",209);}
@@ -686,7 +712,11 @@ private:
     static void dropdownOpened(lv_event_t* e){
         auto* self=static_cast<Interface*>(lv_event_get_user_data(e));auto* obj=lv_event_get_target(e);
         self->focusObject(obj);
-        auto* list=lv_dropdown_get_list(obj);if(list){lv_obj_set_style_text_font(list,&busa_font,LV_PART_MAIN);lv_obj_set_style_text_font(list,&busa_font,LV_PART_SELECTED);}
+        self->styleWifiList(lv_dropdown_get_list(obj));
+        if(self->keyEdit_!=obj){
+            self->cancelKeyEdit(false);self->keyEdit_=obj;self->keyDropdown_=true;
+            self->keyOriginalChoice_=lv_dropdown_get_selected(obj);
+        }
     }
     static void dropdownChanged(lv_event_t* e){
         auto* self=static_cast<Interface*>(lv_event_get_user_data(e));auto* obj=lv_event_get_target(e);
@@ -744,9 +774,11 @@ private:
             case 222:if(page_==5&&sub_==9&&collectionConfig_&&fields_[0])send(Route::collectionCoefficient,{{"confirm","YES"},{"pulses_per_ml",text(fields_[0])}});break;
             case 202:form(Route::calibration,"offset",4);break;
             case 203:
+                if(page_!=5||sub_!=1||!wifiList_)break;
+                if(scanPending_||(waiting_&&pendingRoute_==Route::wifiScan&&pendingGeneration_==viewGeneration_)){set(pageStatus_,"Поиск сетей…");break;}
                 if(send(Route::wifiScan,{{"start","1"},{"fresh","1"}})){
-                    scanPending_=false;networkCount_=0;lv_dropdown_close(wifiList_);
-                    lv_dropdown_set_options(wifiList_,"Поиск сетей…");lv_dropdown_set_selected(wifiList_,0);
+                    scanPending_=false;networkCount_=0;closeWifiList();
+                    lv_dropdown_set_options(wifiList_,"Поиск сетей…");lv_dropdown_set_selected(wifiList_,0);set(pageStatus_,"Поиск сетей…");
                 }
                 break;
             case 204:{unsigned i=lv_dropdown_get_selected(wifiList_);if(i>0&&i<=networkCount_)send(Route::wifiConnect,{{"ssid",networks_[i-1]},{"pass",lv_textarea_get_text(fields_[0])}});else set(pageStatus_,"Выберите сеть");break;}
@@ -806,7 +838,7 @@ private:
             if(scanPending_){set(pageStatus_,"Поиск сетей…");return;}
             networkCount_=0;String options="Выберите сеть";
             for(JsonObjectConst n:d["networks"].as<JsonArrayConst>()){if(networkCount_>=32)break;const char* ssid=n["ssid"]|"";if(!*ssid)continue;networks_[networkCount_++]=ssid;String display=ssid;display.replace('\n',' ');display.replace('\r',' ');if(options.length())options+="\n";options+=display+" ("+String(n["rssi"]|0)+")";}
-            lv_dropdown_close(wifiList_);lv_dropdown_set_options(wifiList_,networkCount_?options.c_str():"Нет сетей");lv_dropdown_set_selected(wifiList_,0);set(pageStatus_,d["error"]|"");return;}
+            closeWifiList();lv_dropdown_set_options(wifiList_,networkCount_?options.c_str():"Нет сетей");lv_dropdown_set_selected(wifiList_,0);set(pageStatus_,d["error"]|"");if(networkCount_)offerWifiChoices();return;}
         if(pendingRoute_==Route::chartHistory&&chart_){
             JsonDocument d;busa_graph::Scale scale;
             if(deserializeJson(d,body)||!busa_graph::analyze(d.as<JsonObjectConst>(),graphKind_,graphMinutes_,scale)){
@@ -857,6 +889,13 @@ private:
         if(next>=0&&next!=keyFocus_)focusKey(next);
     }
     void focusObject(lv_obj_t* obj){for(int i=0;i<keyCount_;++i)if(keyControls_[i].obj==obj){focusKey(i);return;}}
+    void activateButton(lv_obj_t* obj,int id){
+        cancelKeyEdit(false);
+        const uint32_t generation=viewGeneration_;
+        if(id<100||id>=106){sectionEntered_=true;focusObject(obj);}
+        action(id);
+        if(sectionEntered_&&generation!=viewGeneration_)focusAction(id);
+    }
     int fieldIndex(lv_obj_t* obj)const{for(int i=0;i<8;++i)if(fields_[i]==obj)return i;return -1;}
     void keyHint(const String& s){set(pageStatus_?pageStatus_:resultLabel_,s);}
     void cancelKeyEdit(bool restore){
@@ -867,6 +906,16 @@ private:
         hideKeyboard();keyEdit_=c.obj;keyDropdown_=c.type==2;lastTapKey_=-1;tapMode_=0;
         if(keyDropdown_){keyOriginalChoice_=lv_dropdown_get_selected(keyEdit_);lv_dropdown_open(keyEdit_);return;}
         keyOriginal_=lv_textarea_get_text(keyEdit_);lv_textarea_set_cursor_pos(keyEdit_,LV_TEXTAREA_CURSOR_LAST);
+    }
+    void closeWifiList(){
+        if(keyEdit_==wifiList_)cancelKeyEdit(false);
+        else if(wifiList_)lv_dropdown_close(wifiList_);
+    }
+    void offerWifiChoices(){
+        // Do not steal focus from password entry or another action during a scan.
+        if(touchTarget_||keyEdit_||!sectionEntered_||keyFocus_<0||keyFocus_>=keyCount_)return;
+        const auto& focused=keyControls_[keyFocus_];if(focused.type!=0||focused.id!=203)return;
+        for(int i=0;i<keyCount_;++i)if(keyControls_[i].obj==wifiList_){focusKey(i);beginKeyEdit(keyControls_[i]);return;}
     }
     static int keyDigit(uint8_t k){static const uint8_t map[]={17,4,5,6,8,9,10,12,13,14};for(int i=0;i<10;++i)if(map[i]==k)return i;return -1;}
     static const char* tapLetters(int digit,int mode){
@@ -920,6 +969,7 @@ private:
             else keyHint("Удаление отменено");
             return;
         }
+        if(keyEdit_&&keyDropdown_&&!lv_dropdown_is_open(keyEdit_))cancelKeyEdit(false);
         if(keyEdit_){
             auto* obj=keyEdit_;const int index=fieldIndex(obj);
             if(k==15){cancelKeyEdit(true);keyHint("Изменение отменено");return;}
@@ -957,8 +1007,7 @@ private:
                 if(!keyCount_)return;
                 if(keyFocus_<0){focusKey(0);return;}
                 const KeyControl c=keyControls_[keyFocus_];
-                if(c.type==0){const uint32_t generation=viewGeneration_;action(c.id);
-                    if(sectionEntered_&&generation!=viewGeneration_)focusAction(c.id);}
+                if(c.type==0)activateButton(c.obj,c.id);
                 else beginKeyEdit(c);
                 return;}
             case Nav::none:break;

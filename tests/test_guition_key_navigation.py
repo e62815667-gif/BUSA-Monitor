@@ -43,6 +43,7 @@ struct Harness {
     int pageOffset_=0,lastAction=-1,edits=0;
     void rememberCalc(){} void pageText(){}
     void beginKeyEdit(const KeyControl&){++edits;}
+    void cancelKeyEdit(bool){}
     void add(int id,int x,int y,uint8_t type=0){
         auto& o=controls[keyCount_];o.area={x,y,x+99,y+19};o.focused=false;
         registerKey(&o,type,id);

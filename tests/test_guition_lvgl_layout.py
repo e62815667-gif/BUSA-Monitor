@@ -74,7 +74,7 @@ input_harness=r'''
 struct InputTest {
     struct Session {bool connected()const{return true;}} session_;
     lv_obj_t *touchTarget_=nullptr,*touchEditor_=nullptr,*touchModal_=nullptr,*touchTitle_=nullptr,*keyboard_=nullptr,*keyEdit_=nullptr,*testOverlay_=nullptr;
-    lv_obj_t* fields_[8]={};
+    lv_obj_t* fields_[8]={},*wifiList_=nullptr;
     bool displaySleeping_=false,calibrating_=false,waiting_=false,formValid_=true,keyDropdown_=false,sectionEntered_=true;
     int page_=4,sub_=-1,calcMode_=0,volumeResetPending_=0,keyConfirm_=-1,keyFocus_=-1,keyCount_=0,lastTapKey_=-1,tapMode_=0;
     size_t tapIndex_=0;uint32_t lastTapAt_=0,viewGeneration_=0;uint16_t keyOriginalChoice_=0;
@@ -138,7 +138,7 @@ struct InputTest {
         ir(14);assert(!strcmp(lv_textarea_get_text(fields_[0]),"a2"));
         // A real dropdown and password field, navigated using the existing IR transport.
         page_=5;sub_=1;keyCount_=0;keyFocus_=-1;sectionEntered_=true;
-        lv_obj_t* dropdown=lv_dropdown_create(parent);
+        lv_obj_t* dropdown=wifiList_=lv_dropdown_create(parent);
         lv_dropdown_set_options(dropdown,"Select network\niPhone 16\nTest AP");
         registerKey(dropdown,2,0);registerKey(fields_[0],1,0);
         lv_textarea_set_text(fields_[0],"");lv_textarea_set_password_mode(fields_[0],true);
@@ -150,6 +150,14 @@ struct InputTest {
         deliver(19);deliver(11);deliver(19);assert(!keyEdit_&&lv_dropdown_get_selected(dropdown)==1&&keyFocus_==0);
         focusKey(1);deliver(19);deliver(11);deliver(11);deliver(4);deliver(5);deliver(21);deliver(19);
         assert(!keyEdit_&&!strcmp(lv_textarea_get_text(fields_[0]),"1")&&keyFocus_==1);
+        // The real scan action is reachable by both matrix and IR, then choices open only while scan stays focused.
+        auto* scan=lv_btn_create(parent);registerKey(scan,0,203);focusAction(203);
+        matrix(19);assert(lastAction==203);lastAction=-1;ir(14);assert(lastAction==203);
+        offerWifiChoices();assert(keyEdit_==dropdown&&lv_dropdown_is_open(dropdown));
+        matrix(11);matrix(19);assert(!keyEdit_&&!lv_dropdown_is_open(dropdown));
+        focusAction(203);offerWifiChoices();closeWifiList();assert(!keyEdit_&&!lv_dropdown_is_open(dropdown));
+        focusKey(1);offerWifiChoices();assert(!keyEdit_&&!lv_dropdown_is_open(dropdown));
+        std::puts("PASS Wi-Fi matrix/IR scan activation, ready-list focus and asynchronous close");
         std::puts("PASS real dropdown manual choice/cancel and password edit via physical input");
         std::puts("PASS native mixed input: real physicalKey and modal lifecycle, 17 IR buttons, 19 matrix UART actions, F2 local separately, numeric/text/delete/cancel/commit");
     }
@@ -261,6 +269,21 @@ checks=r'''
             graphNotice("Нет связи");assert(!lv_obj_has_flag(graphNotice_,LV_OBJ_FLAG_HIDDEN));lv_obj_update_layout(chart_);labelFits(graphNotice_);
         }
         std::puts("PASS native LVGL graph pages, distinct series, larger plot, axis geometry, unobtrusive status and trace width");
+    }
+    void verifyWifiStyle(){
+        init();settingsHeader("Wi-Fi");wifiNetworkRow();lv_obj_update_layout(body_);
+        assert(controls.size()==2);lv_area_t a,b;lv_obj_get_coords(controls[0],&a);lv_obj_get_coords(controls[1],&b);
+        assert(a.x1==b.x1&&a.x2==b.x2&&a.y2-a.y1==b.y2-b.y1);
+        for(auto* c:controls){assertFits(c);labelFits(lv_obj_get_child(c,0));assert(lv_obj_get_style_border_width(c,0)==1&&lv_obj_get_style_radius(c,0)==6);}
+        auto* dropdown=lv_dropdown_create(body_);lv_obj_set_size(dropdown,LV_PCT(100),26);styleWifiDropdown(dropdown);
+        lv_dropdown_set_options(dropdown,"Выберите сеть\nTest network");lv_dropdown_open(dropdown);auto* list=lv_dropdown_get_list(dropdown);assert(list);styleWifiList(list);
+        assert(lv_obj_get_style_bg_color(list,LV_PART_MAIN).full==color(paper()).full);
+        assert(lv_obj_get_style_bg_opa(list,LV_PART_MAIN)==LV_OPA_COVER);
+        assert(lv_obj_get_style_text_color(list,LV_PART_MAIN).full==color(ink()).full);
+        assert(lv_obj_get_style_text_font(list,LV_PART_MAIN)==&busa_font);
+        assert(lv_obj_get_style_border_width(list,LV_PART_MAIN)==1&&lv_obj_get_style_radius(list,LV_PART_MAIN)==6);
+        lv_dropdown_close(dropdown);
+        std::puts("PASS Wi-Fi list theme and equal right-aligned frames");
     }
     void verifyHeader(){
         init();auto* root=lv_scr_act();buildHeader(root);lv_obj_update_layout(root);
@@ -388,7 +411,7 @@ int main(){
         assert(!ui.fields_[0]&&!ui.fields_[1]&&ui.fields_[2]);
         ui.geometryExpanded_=true;ui.init();ui.calculator();ui.verify();
         assert(ui.fields_[0]&&ui.fields_[1]&&ui.fields_[2]);
-        ui.init();ui.resultLabel_=nullptr;ui.temperatures();ui.verify();ui.verifyKeyboard();ui.verifyNavigation();ui.verifyHeader();ui.verifyHomeTemperatures();ui.verifyWater();ui.verifyGraphs();
+        ui.init();ui.resultLabel_=nullptr;ui.temperatures();ui.verify();ui.verifyKeyboard();ui.verifyNavigation();ui.verifyHeader();ui.verifyWifiStyle();ui.verifyHomeTemperatures();ui.verifyWater();ui.verifyGraphs();
     }
     ui.theme_=1;assert(ui.paper()==0x080808&&ui.surface()==0x202020);
     ui.theme_=2;assert(ui.paper()==0x001125&&ui.surface()==0x0d2430);
@@ -402,7 +425,7 @@ assert (lvgl/'lvgl.h').is_file(),lvgl
 sources=sorted((lvgl/'src').rglob('*.c'))+[sketch/f'{name}.c' for name in ('busa_font','busa_font_small','busa_font_value','busa_font_nav','busa_font_nav_fit')]
 flags=['-DLV_CONF_SKIP','-DLV_MEM_SIZE=98304','-DLV_DITHER_GRADIENT=0','-I'+str(lvgl),'-I'+str(lvgl/'src'),'-I'+str(sketch),'-I'+str(root/'firmware/common/src'),'-I'+str(root/'firmware/BUSA_1M_WIFI_3v_GOOGLE'),'-I'+str(lvgl.parent/'ArduinoJson'/'src')]
 with tempfile.TemporaryDirectory() as tmp:
-    tmp=Path(tmp);cpp=tmp/'layout.cpp';cpp.write_text(prelude+helpers+widgets+between('    void homeTemperatures(', '    void home(){')+status+calc+between('    void graphAxes(', '    void requestGraph(){')+between('    void navIcon(', '    static String text(')+between('    void buildTouchModal(', '    void build(){')+checks.replace('int main(){',input_harness+'\nint main(){'))
+    tmp=Path(tmp);cpp=tmp/'layout.cpp';cpp.write_text(prelude+helpers+widgets+between('    void homeTemperatures(', '    void home(){')+status+calc+between('    void graphAxes(', '    void requestGraph(){')+between('    void navIcon(', '    static String text(')+between('    void buildTouchModal(', '    void build(){')+between('    static constexpr int settingsRightWidth', '    void settings(){')+checks.replace('int main(){',input_harness+'\nint main(){'))
     def compile_one(item):
         i,s=item;o=tmp/f'{i}.o';subprocess.run(['gcc','-std=gnu99','-O0',*flags,'-c',str(s),'-o',str(o)],check=True);return str(o)
     with ThreadPoolExecutor(max_workers=2) as pool: objects=list(pool.map(compile_one,enumerate(sources)))
