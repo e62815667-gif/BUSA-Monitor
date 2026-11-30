@@ -88,7 +88,7 @@ private:
     static const char* sensor(uint8_t i){static const char* names[]={"Вода","Колонна","Куб","Верх колонны"};return names[i];}
     static lv_color_t color(uint32_t c){return lv_color_hex(c);}
     uint32_t ink()const{return theme_==0?0x19384b:theme_==1?0xeeeeee:0xe6f2f7;}
-    uint32_t paper()const{return theme_==0?0xf0f6f8:theme_==1?0x080808:0x060e15;}
+    uint32_t paper()const{return theme_==0?0xf0f6f8:theme_==1?0x080808:0x001125;}
     uint32_t surface()const{return theme_==0?0xffffff:theme_==1?0x202020:0x0d2430;}
     uint32_t line()const{return theme_==0?0xb6d2df:theme_==1?0x454545:0x4d8b9e;}
     uint32_t accent()const{return theme_==0?0x007bb3:theme_==1?0xaaaaaa:0x009fde;}

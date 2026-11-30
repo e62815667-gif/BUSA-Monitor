@@ -370,7 +370,7 @@ int main(){
         ui.init();ui.resultLabel_=nullptr;ui.temperatures();ui.verify();ui.verifyKeyboard();ui.verifyNavigation();ui.verifyHomeTemperatures();ui.verifyWater();ui.verifyGraphs();
     }
     ui.theme_=1;assert(ui.paper()==0x080808&&ui.surface()==0x202020);
-    ui.theme_=2;assert(ui.paper()==0x060e15&&ui.surface()==0x0d2430);
+    ui.theme_=2;assert(ui.paper()==0x001125&&ui.surface()==0x0d2430);
     ui.theme_=0;assert(ui.paper()==0xf0f6f8&&ui.surface()==0xffffff);
     std::puts("PASS native LVGL: production calculator and temperature controls, text and font bounds in all three themes");
 }
