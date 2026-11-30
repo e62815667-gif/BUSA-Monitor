@@ -11,7 +11,8 @@ function node(){
 }
 const dashboard=node(),metrics=node(),rig=node(),temps=Array.from({length:4},()=>node());
 const elements=Object.fromEntries(['homeCoolingRate','homeWaterUsed','homeCollectionRate','homeCollectionTotal','homeCollectionUnit'].map(id=>[id,node()]));
-const home=node();
+const home=node();home.children=[dashboard,metrics];
+home.insertBefore=(child,before)=>{const index=home.children.indexOf(before);assert(index>=0);home.children.splice(index,0,child);};
 home.querySelector=selector=>({
   '#rigArtStage':node(),
   '.approvedDashboard':dashboard,
@@ -36,7 +37,8 @@ const state=(active=[],topCondition=false,buzzer=[false,false])=>({
 });
 const check=(s,expectedHeater,expectedValve,alarm)=>{
   update(s);
-  const a=dashboard.children[0],heater=a.children[0],valve=a.children[1],red=dashboard.children[1];
+  const a=home.children[1],heater=a.children[0],red=a.children[1],valve=a.children[2];
+  assert.strictEqual(a.className,'busaApprovedStatus003');assert.strictEqual(dashboard.children.length,0);
   assert.strictEqual(heater.textContent,expectedHeater);
   assert.strictEqual(valve.textContent,expectedValve);
   assert.strictEqual(red.hidden,!alarm);

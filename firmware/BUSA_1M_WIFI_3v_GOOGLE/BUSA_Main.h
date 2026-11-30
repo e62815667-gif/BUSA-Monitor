@@ -2523,7 +2523,7 @@ html:root.busaDesign section.holoHome .homeMotionPaused .waterMotion path,html:r
 
 /* DESIGN-003 approved 27.11.2026: HOME ONLY. The existing rig image is unchanged. */
 html:root.busaDesign section.holoHome.busaApprovedHome003 .relayIndicators{display:none!important}
-html:root.busaDesign section.holoHome.busaApprovedHome003 .approvedDashboard{position:relative;padding-bottom:52px!important}
+html:root.busaDesign section.holoHome.busaApprovedHome003 .approvedDashboard{position:relative;padding-bottom:0!important}
 html:root.busaDesign section.holoHome.busaApprovedHome003 .approvedTempTitle{font-size:14px!important;line-height:1.15!important}
 html:root.busaDesign section.holoHome.busaApprovedHome003 .approvedTemp strong{font-size:clamp(18px,4.7vw,24px)!important;line-height:1.15!important}
 html:root.busaDesign section.holoHome.busaApprovedHome003 .approvedTemp{outline:1px solid transparent;outline-offset:2px;border-radius:5px}
@@ -2533,17 +2533,12 @@ html:root.busaDesign section.holoHome.busaApprovedHome003 .approvedTemp.temp2{le
 html:root.busaDesign section.holoHome.busaApprovedHome003 .approvedTemp.temp2 .approvedTempTitle{font-size:14px!important;color:var(--ink)!important}
 html:root.busaDesign section.holoHome.busaApprovedHome003 .approvedTemp.temp0{top:58%!important}
 html:root.busaDesign section.holoHome.busaApprovedHome003 .collectedOnGlass{display:none!important}
-html:root.busaDesign section.holoHome.busaApprovedHome003 .busaApprovedStatus003{position:absolute;bottom:7px;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-end;gap:10px;pointer-events:none;color:#8cf5a9;font-size:14px;font-weight:700;line-height:1.25;z-index:6}
+html:root.busaDesign section.holoHome.busaApprovedHome003 .busaApprovedStatus003{order:2;flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:26px;padding:3px 4px;box-sizing:border-box;pointer-events:none;color:#8cf5a9;font-size:clamp(12px,3.5vw,14px);font-weight:700;line-height:1.25;white-space:nowrap}
 html:root.busaDesign section.holoHome.busaApprovedHome003 .busaApprovedStatus003 .busaStatusValve{text-align:right;margin-left:auto}
 html:root.busaDesign section.holoHome.busaApprovedHome003 .busaApprovedStatus003 .busaStatusOff{color:#ff6976}
 html:root.busaDesign section.holoHome.busaApprovedHome003 .busaApprovedStatus003 .busaStatusUnknown{color:var(--muted)}
-html:root.busaDesign section.holoHome.busaApprovedHome003 .busaApprovedAlarm003{position:absolute;right:0;bottom:32px;border:1px solid #ff6473;border-radius:4px;color:#ff6473;font:700 14px/1.2 Arial,sans-serif;padding:3px 16px;pointer-events:none;z-index:6}
+html:root.busaDesign section.holoHome.busaApprovedHome003 .busaApprovedAlarm003{flex:0 0 auto;border:1px solid #ff6473;border-radius:4px;color:#ff6473;font:700 12px/1.2 Arial,sans-serif;padding:2px 6px;pointer-events:none}
 html:root.busaDesign section.holoHome.busaApprovedHome003 .busaApprovedAlarm003[hidden]{display:none!important}
-html:root.busaDesign section.holoHome.busaApprovedHome003 .holoMetrics{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;min-height:40px;gap:0;margin-top:5px}
-html:root.busaDesign section.holoHome.busaApprovedHome003 .holoMetric{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:4px;padding:3px 4px;min-width:0;white-space:nowrap}
-html:root.busaDesign section.holoHome.busaApprovedHome003 .holoMetric>span{font-size:clamp(9px,2.3vw,12px);line-height:1.1;color:#d0eaf6}
-html:root.busaDesign section.holoHome.busaApprovedHome003 .holoMetric>b,html:root.busaDesign section.holoHome.busaApprovedHome003 .holoMetric>strong{font:700 clamp(9px,2.3vw,12px)/1.1 Arial,sans-serif;color:#7de9f4;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-html:root.busaDesign section.holoHome.busaApprovedHome003 .holoMetric small{font-size:inherit}
 /* DESIGN-003 mobile layout repair: keep the original apparatus image and navigation. */
 html:root.busaDesign section.holoHome.busaApprovedHome003 .approvedTempGrid{z-index:7!important;pointer-events:none}
 html:root.busaDesign section.holoHome.busaApprovedHome003 .approvedTemp.temp0{width:35%!important;z-index:7!important}
@@ -2558,48 +2553,28 @@ html:root.busaDesign section.holoHome.busaApprovedHome003 .approvedTemp.temp2 .a
   justify-content:flex-end!important;
   text-align:right!important;
 }
+/* Readable value pairs: two columns on phones, four on wide screens. */
 html:root.busaDesign section.holoHome.busaApprovedHome003 .holoMetrics{
-  display:grid!important;
-  grid-template-columns:minmax(0,1.12fr) minmax(0,.92fr) minmax(0,1.12fr) minmax(0,1fr)!important;
-  padding:5px 3px!important;
-  margin-top:5px!important;
-  gap:0!important;
-  min-height:42px!important;
-  align-items:center!important;
+  order:3;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  padding:4px 6px!important;margin:3px 0 0!important;gap:0!important;min-height:0!important;align-items:stretch!important;
 }
 html:root.busaDesign section.holoHome.busaApprovedHome003 .holoMetric{
-  display:flex!important;
-  flex-direction:row!important;
-  justify-content:center!important;
-  align-items:center!important;
-  gap:2px!important;
-  padding:2px 2px!important;
-  min-width:0!important;
-  white-space:nowrap!important;
-  overflow:visible!important;
+  display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:flex-start!important;
+  gap:3px!important;padding:5px 8px!important;min-width:0!important;white-space:normal!important;
+  border-right:0;border-bottom:1px solid var(--line);
 }
-html:root.busaDesign section.holoHome.busaApprovedHome003 .holoMetric>span{
-  flex:0 0 auto!important;
-  font:500 12px/1.1 'Arial Narrow',Arial,sans-serif!important;
-  color:#cfe9f6!important;
-}
+html:root.busaDesign section.holoHome.busaApprovedHome003 .holoMetric:nth-child(odd){border-right:1px solid var(--line)}
+html:root.busaDesign section.holoHome.busaApprovedHome003 .holoMetric:nth-child(n+3){border-bottom:0}
+html:root.busaDesign section.holoHome.busaApprovedHome003 .holoMetric>span{font:500 12px/1.2 Arial,sans-serif!important;color:#cfe9f6!important}
 html:root.busaDesign section.holoHome.busaApprovedHome003 .holoMetric>b{
-  flex:0 0 auto!important;
-  min-width:0!important;
-  overflow:visible!important;
-  text-overflow:clip!important;
-  font:700 12px/1.1 'Arial Narrow',Arial,sans-serif!important;
-  white-space:nowrap!important;
-  color:#7de9f4!important;
+  min-width:0!important;max-width:100%;font:700 clamp(14px,4vw,17px)/1.2 Arial,sans-serif!important;
+  color:#7de9f4!important;white-space:normal!important;overflow-wrap:anywhere;overflow:visible!important;
 }
-html:root.busaDesign section.holoHome.busaApprovedHome003 .holoMetric>b *{
-  display:inline!important;
-  font:inherit!important;
-  white-space:nowrap!important;
-}
-@media(max-width:365px){
-  html:root.busaDesign section.holoHome.busaApprovedHome003 .holoMetric>span,
-  html:root.busaDesign section.holoHome.busaApprovedHome003 .holoMetric>b{font-size:9.5px!important}
+html:root.busaDesign section.holoHome.busaApprovedHome003 .holoMetric>b *{display:inline!important;font:inherit!important;white-space:inherit!important}
+@media(min-width:600px){
+  html:root.busaDesign section.holoHome.busaApprovedHome003 .holoMetrics{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  html:root.busaDesign section.holoHome.busaApprovedHome003 .holoMetric{border-bottom:0;border-right:1px solid var(--line)}
+  html:root.busaDesign section.holoHome.busaApprovedHome003 .holoMetric:last-child{border-right:0}
 }
 /* DESIGN-003: cube telemetry belongs inside the glass vessel, not beside the rig. */
 html:root.busaDesign section.holoHome.busaApprovedHome003 .approvedTemp.temp2{
@@ -2642,18 +2617,27 @@ html:root.busaDesign section.holoHome.busaApprovedHome003 .approvedTemp.temp2 st
   text-shadow:0 1px 4px #061523,0 0 6px #061523!important;
 }
 
+/* Local application header: connection badges alongside the title. */
+html:root.busaDesign .appHeader{padding:7px 8px!important}
+html:root.busaDesign .appHeader .headerRow{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:28px;padding-bottom:0}
+html:root.busaDesign .appHeader .headerRow>div:first-child{flex:0 0 auto;min-width:0}
+html:root.busaDesign .appHeader .headerRow h1{font-size:clamp(12px,3.8vw,20px);line-height:1.1;letter-spacing:0;margin:0;white-space:nowrap;gap:3px}
+html:root.busaDesign .appHeader .headerRow h1:before{width:clamp(12px,3.5vw,19px);height:22px;flex-basis:clamp(12px,3.5vw,19px)}
+html:root.busaDesign .appHeader .netIndicators{flex:0 0 auto;gap:3px;margin:0;align-items:center;flex-wrap:nowrap}
+html:root.busaDesign .appHeader .netPill{gap:3px;padding:5px clamp(4px,1.1vw,8px);font-size:clamp(9px,2.7vw,12px);line-height:1.1;flex:0 0 auto}
+html:root.busaDesign .appHeader .netDot{width:6px;height:6px;flex-basis:6px}
+
 /* BUSA_DESIGN_CSS_END */
 </style><link rel="stylesheet" href="/calculator.css?v=CALC1"></head><body>
 <header class="appHeader"><div class="headerRow"><div>
 <h1>BUSA MONITOR</h1></div>
-</div>
-<div id="clockDisplay" class="clockBar" aria-live="off">Время синхронизируется…</div>
 <div class="netIndicators" role="status" aria-label="Статусы Wi-Fi, Google и ESP32">
 <span class="netPill"><span id="internetLed" class="netDot"></span>Wi-Fi <span id="internetLabel" class="netText">ОТКЛ</span></span>
 <span class="netPill"><span id="googleLed" class="netDot"></span>Google <span id="googleLabel" class="netText">ОТКЛ</span></span>
 <span class="netPill"><span id="localLed" class="netDot"></span>ESP32 <span id="localLabel" class="netText">ОТКЛ</span></span>
 
-</div>
+</div></div>
+<div id="clockDisplay" class="clockBar" aria-live="off" hidden></div>
 <nav class="appTabs" aria-label="Шесть разделов БУСА"><button data-page="0" class="on"><svg class="uiIcon" width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/></svg><span>Главная</span></button>
 <button data-page="1"><svg class="uiIcon" width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0z"/><path d="M12 10v8"/></svg><span>Температуры</span></button>
 <button data-page="2"><svg class="uiIcon" width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M12 2C8 8 5 11 5 15a7 7 0 0 0 14 0c0-4-3-7-7-13z"/></svg><span>Вода и<br>отбор</span></button>
@@ -3694,8 +3678,8 @@ request();
  statuses.className='busaApprovedStatus003';
  const heater=document.createElement('span');heater.className='busaStatusHeater';heater.textContent='ТЭН —';
  const valve=document.createElement('span');valve.className='busaStatusValve';valve.textContent='Кран —';
- statuses.append(heater,valve);dashboard.append(statuses);
- const alarm=document.createElement('span');alarm.className='busaApprovedAlarm003';alarm.textContent='АВАРИЯ';alarm.hidden=true;dashboard.append(alarm);
+ home.insertBefore(statuses,metrics);
+ const alarm=document.createElement('span');alarm.className='busaApprovedAlarm003';alarm.textContent='АВАРИЯ';alarm.hidden=true;statuses.append(heater,alarm,valve);
  const values=[['Расход','homeCoolingRate'],['Объём','homeWaterUsed'],['Отбор','homeCollectionRate'],['Собрано','homeCollectionTotal']];
  const readings=values.map(([,id])=>document.getElementById(id));
  const volumeUnit=document.getElementById('homeCollectionUnit');

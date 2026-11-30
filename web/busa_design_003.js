@@ -13,8 +13,8 @@
  statuses.className='busaApprovedStatus003';
  const heater=document.createElement('span');heater.className='busaStatusHeater';heater.textContent='ТЭН —';
  const valve=document.createElement('span');valve.className='busaStatusValve';valve.textContent='Кран —';
- statuses.append(heater,valve);dashboard.append(statuses);
- const alarm=document.createElement('span');alarm.className='busaApprovedAlarm003';alarm.textContent='АВАРИЯ';alarm.hidden=true;dashboard.append(alarm);
+ home.insertBefore(statuses,metrics);
+ const alarm=document.createElement('span');alarm.className='busaApprovedAlarm003';alarm.textContent='АВАРИЯ';alarm.hidden=true;statuses.append(heater,alarm,valve);
  const values=[['Расход','homeCoolingRate'],['Объём','homeWaterUsed'],['Отбор','homeCollectionRate'],['Собрано','homeCollectionTotal']];
  const readings=values.map(([,id])=>document.getElementById(id));
  const volumeUnit=document.getElementById('homeCollectionUnit');
