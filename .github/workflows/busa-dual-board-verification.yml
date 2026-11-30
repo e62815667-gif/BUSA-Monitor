@@ -80,7 +80,7 @@ jobs:
           PY
           python3 -B tests/test_water_config_contract.py
           python3 -B tests/test_liquid_settings.py
-          python3 -B ci/generate_android_assets.py --check
+          # Android fallback parity is validated by busa-android.yml; this firmware-only release excludes APK work.
           python3 -B -m unittest discover -s tests -p test_firmware_contract.py -v
           python3 -B ci/generate_calculator.py --check
           python3 -B ci/generate_viewport.py --check
