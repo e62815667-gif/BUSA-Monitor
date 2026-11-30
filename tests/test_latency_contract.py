@@ -42,7 +42,7 @@ static void check(const char* version,bool keys,bool nav4,bool nav5,bool compact
     assert(compactStatusCapable()==compact);
 }
 int main(){
-    static_assert(baud==1152000,"owner-approved UART speed");
+    static_assert(baud==115200,"owner-approved UART speed");
     check("BUSA-DISPLAY-N4R8-OTA1-BD2-I5-P2-N3-HW2",true,false,false,true);
     check("BUSA-DISPLAY-N4R8-OTA1-BD2-I5-P2-N4-HW2",true,true,false,true);
     check("BUSA-DISPLAY-N4R8-OTA1-BD2-I5-P2-N5-HW2",true,true,true,true);
