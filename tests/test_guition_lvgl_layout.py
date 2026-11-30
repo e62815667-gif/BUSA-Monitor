@@ -33,6 +33,7 @@ prelude=r'''
 #include <BUSA_KeyEvents.h>
 #include <BUSA_IrKeys.h>
 #include "BUSA_NavIcons.h"
+#include "BUSA_DisplayAsset.h"
 #include "BUSA_GraphView.h"
 #include <cassert>
 #include <cstdio>
@@ -53,10 +54,12 @@ struct UiTest {
     static constexpr uint32_t colors_[4]={0x38bdf8,0x53d486,0xf4c84a,0xff6473};
     uint8_t theme_=2; int calcMode_=0; bool geometryExpanded_=true;
     String geometrySummary()const{return "Размеры куба: 40 × 80 см · изменить";}
+    lv_obj_t *clock_=nullptr,*statusDots_[3]={};
     lv_obj_t *body_=nullptr,*nav_=nullptr,*pageStatus_=nullptr,*resultLabel_=nullptr;
     lv_obj_t *fields_[8]={},*live_[16]={},*homeTempFrames_[4]={}; String calcInput_[4][5]; SessionStub session_;
     lv_obj_t *touchModal_=nullptr,*touchTitle_=nullptr,*touchEditor_=nullptr,*keyboard_=nullptr;
     static void keyboardEvent(lv_event_t*){}
+    lv_img_dsc_t art_{};lv_obj_t* homeArt_=nullptr;lv_obj_t* homeAlarm_=nullptr;lv_obj_t* motion_[7]={};
     lv_img_dsc_t navArt_[6]{};lv_obj_t* navButtons_[6]={};
     std::vector<lv_obj_t*> controls;
     bool sectionEntered_=false;int page_=0;
@@ -161,6 +164,7 @@ checks=r'''
         lv_obj_set_style_bg_color(root,color(paper()),0);lv_obj_set_style_bg_opa(root,LV_OPA_COVER,0);
         lv_obj_set_style_text_font(root,&busa_font,0);lv_obj_clear_flag(root,LV_OBJ_FLAG_SCROLLABLE);
         body_=lv_obj_create(root);lv_obj_set_pos(body_,0,TOP);lv_obj_set_size(body_,WIDTH,HEIGHT-TOP-NAV);
+        lv_obj_set_style_bg_color(body_,color(paper()),0);lv_obj_set_style_bg_opa(body_,LV_OPA_COVER,0);
         lv_obj_set_style_border_width(body_,0,0);lv_obj_set_style_radius(body_,0,0);
         lv_obj_set_style_pad_all(body_,PAD,0);lv_obj_set_style_pad_row(body_,2,0);
         lv_obj_set_flex_flow(body_,LV_FLEX_FLOW_COLUMN);lv_obj_clear_flag(body_,LV_OBJ_FLAG_SCROLLABLE);
@@ -196,7 +200,7 @@ checks=r'''
             assert(frame==homeTempFrames_[i]);assert(lv_obj_get_child_cnt(frame)==2);
             auto* name=lv_obj_get_child(frame,0);auto* reading=lv_obj_get_child(frame,1);
             assert(reading==live_[4+i]);
-            assert(!strcmp(lv_label_get_text(name),i==0?"Вода":i==1?"Колонна":i==2?"Куб":"Авария"));
+            assert(!strcmp(lv_label_get_text(name),i==0?"Вода":i==1?"Колонна":i==2?"Куб":"Верх"));
             lv_area_t box;lv_obj_get_coords(frame,&box);
             assert(box.x1>=sceneArea.x1 && box.x2<=sceneArea.x2 && box.y1>=sceneArea.y1 && box.y2<=sceneArea.y2);
             for(const char* value:{"—","-55,0 °C","125,0 °C","23,9 °C"}){
@@ -207,11 +211,46 @@ checks=r'''
                 assert(labelArea.x1>=box.x1 && labelArea.x2<=box.x2);
                 assert(numberArea.x1>=box.x1 && numberArea.x2<=box.x2);
                 assert(numberArea.y2<=box.y2);
-                if(i>=2){assert(lv_obj_get_style_text_align(name,0)==LV_TEXT_ALIGN_RIGHT);
-                             assert(lv_obj_get_style_text_align(reading,0)==LV_TEXT_ALIGN_RIGHT);}
+                assert(lv_obj_get_style_text_align(name,0)==LV_TEXT_ALIGN_LEFT);
+                assert(lv_obj_get_style_text_align(reading,0)==LV_TEXT_ALIGN_LEFT);
             }
         }
         std::puts("PASS approved main temperatures: four framed names/readings, no overlap, visible values");
+    }
+    void verifyHome(){
+        init();touchModal_=plain(lv_scr_act(),1,1);lv_obj_add_flag(touchModal_,LV_OBJ_FLAG_HIDDEN);
+        art_.header.cf=LV_IMG_CF_TRUE_COLOR_ALPHA;art_.header.w=BUSA_ASSET_W;art_.header.h=BUSA_ASSET_H;
+        art_.data_size=BUSA_ASSET_SIZE;art_.data=BUSA_ASSET;
+        home();lv_obj_update_layout(lv_scr_act());
+        for(const char* v:{"—","0,0 л/ч","9999,9 л/ч","99999,9 л"})
+            for(int i=8;i<12;++i){homeReading(live_[i],v);lv_obj_update_layout(body_);labelFits(live_[i]);}
+        for(int i=4;i<8;++i){set(live_[i],i==4?"24,4 °C":i==5?"24,5 °C":i==6?"25,4 °C":"24,7 °C");labelFits(live_[i]);}
+        for(int i=8;i<12;++i)homeReading(live_[i],i%2?"0,0 л":"0,0 л/ч");
+        set(live_[0],"ТЭН вкл.");set(live_[1],"Кран открыт");
+        lv_obj_update_layout(body_);labelFits(live_[0]);labelFits(live_[1]);
+        assertFits(homeArt_);assertFits(homeAlarm_);
+        lv_area_t alert,reading;lv_obj_get_coords(homeAlarm_,&alert);lv_obj_get_coords(live_[7],&reading);
+        assert(alert.y2<reading.y1);
+        std::puts("PASS complete native home: art, side stacks, long readings, missing data and alarm bounds");
+    }
+    void previewHome(){
+        verifyHome();auto* root=lv_scr_act();
+        auto* top=plain(root,WIDTH,TOP);lv_obj_set_pos(top,0,0);
+        auto* title=at(top,"BUSA MONITOR",6,7);lv_obj_set_width(title,127);
+        clock_=at(top,"—",139,6,&busa_font_nav);lv_obj_set_width(clock_,127);
+        lv_label_set_long_mode(clock_,LV_LABEL_LONG_DOT);
+        lv_obj_set_style_text_color(clock_,color(muted()),0);
+        for(int i=0;i<3;++i){static const char* names[]={"Wi-Fi","Google","ESP32"};auto* p=plain(top,59,20);lv_obj_set_pos(p,291+i*62,5);
+            lv_obj_set_style_radius(p,9,0);lv_obj_set_style_border_width(p,1,0);lv_obj_set_style_border_color(p,color(line()),0);
+            statusDots_[i]=plain(p,5,5);lv_obj_set_style_radius(statusDots_[i],LV_RADIUS_CIRCLE,0);lv_obj_set_style_bg_opa(statusDots_[i],LV_OPA_COVER,0);lv_obj_set_pos(statusDots_[i],5,8);
+            auto* pillLabel=at(p,names[i],13,1,&busa_font_small);
+            lv_obj_set_width(pillLabel,43);lv_obj_set_style_text_align(pillLabel,LV_TEXT_ALIGN_CENTER,0);}
+        lv_obj_set_style_text_font(clock_,&busa_font,0);
+        lv_obj_set_pos(clock_,137,7);lv_obj_set_width(clock_,148);
+        set(clock_,"30.11.2026 18:13");
+        lv_obj_update_layout(root);
+        for(uint32_t i=0;i<lv_obj_get_child_cnt(top);++i){auto* o=lv_obj_get_child(top,i);assertFits(o);if(lv_obj_check_type(o,&lv_label_class))labelFits(o);else {auto* l=lv_obj_get_child(o,1);labelFits(l);}}
+        buildNavigation(root);lv_obj_update_layout(root);
     }
     void verifyWater(){
         init();water();
@@ -367,11 +406,16 @@ int main(){
         assert(!ui.fields_[0]&&!ui.fields_[1]&&ui.fields_[2]);
         ui.geometryExpanded_=true;ui.init();ui.calculator();ui.verify();
         assert(ui.fields_[0]&&ui.fields_[1]&&ui.fields_[2]);
-        ui.init();ui.resultLabel_=nullptr;ui.temperatures();ui.verify();ui.verifyKeyboard();ui.verifyNavigation();ui.verifyHomeTemperatures();ui.verifyWater();ui.verifyGraphs();
+        ui.init();ui.resultLabel_=nullptr;ui.temperatures();ui.verify();ui.verifyKeyboard();ui.verifyNavigation();ui.verifyHomeTemperatures();ui.verifyHome();ui.verifyWater();ui.verifyGraphs();
     }
     ui.theme_=1;assert(ui.paper()==0x080808&&ui.surface()==0x202020);
     ui.theme_=2;assert(ui.paper()==0x060e15&&ui.surface()==0x0d2430);
     ui.theme_=0;assert(ui.paper()==0xf0f6f8&&ui.surface()==0xffffff);
+    ui.theme_=2;ui.previewHome();lv_refr_now(nullptr);
+    if(const char* path=std::getenv("BUSA_HOME_PREVIEW")){
+        FILE* f=std::fopen(path,"wb");assert(f);std::fprintf(f,"P6\n%d %d\n255\n",WIDTH,HEIGHT);
+        for(auto px:frame){lv_color32_t rgb;rgb.full=lv_color_to32(px);unsigned char b[]={rgb.ch.red,rgb.ch.green,rgb.ch.blue};std::fwrite(b,1,3,f);}std::fclose(f);
+    }
     std::puts("PASS native LVGL: production calculator and temperature controls, text and font bounds in all three themes");
 }
 '''
@@ -381,7 +425,7 @@ assert (lvgl/'lvgl.h').is_file(),lvgl
 sources=sorted((lvgl/'src').rglob('*.c'))+[sketch/f'{name}.c' for name in ('busa_font','busa_font_small','busa_font_value','busa_font_nav','busa_font_nav_fit')]
 flags=['-DLV_CONF_SKIP','-DLV_MEM_SIZE=98304','-DLV_DITHER_GRADIENT=0','-I'+str(lvgl),'-I'+str(lvgl/'src'),'-I'+str(sketch),'-I'+str(root/'firmware/common/src'),'-I'+str(root/'firmware/BUSA_1M_WIFI_3v_GOOGLE'),'-I'+str(lvgl.parent/'ArduinoJson'/'src')]
 with tempfile.TemporaryDirectory() as tmp:
-    tmp=Path(tmp);cpp=tmp/'layout.cpp';cpp.write_text(prelude+helpers+widgets+between('    void homeTemperatures(', '    void home(){')+status+calc+between('    void graphAxes(', '    void requestGraph(){')+between('    void navIcon(', '    static String text(')+between('    void buildTouchModal(', '    void build(){')+checks.replace('int main(){',input_harness+'\nint main(){'))
+    tmp=Path(tmp);cpp=tmp/'layout.cpp';cpp.write_text(prelude+helpers+widgets+between('    void homeTemperatures(', '    lv_obj_t* statusLabel(')+status+calc+between('    void graphAxes(', '    void requestGraph(){')+between('    void navIcon(', '    static String text(')+between('    void homeReading(', '    void buildTouchModal(')+between('    void buildTouchModal(', '    void build(){')+checks.replace('int main(){',input_harness+'\nint main(){'))
     def compile_one(item):
         i,s=item;o=tmp/f'{i}.o';subprocess.run(['gcc','-std=gnu99','-O0',*flags,'-c',str(s),'-o',str(o)],check=True);return str(o)
     with ThreadPoolExecutor(max_workers=2) as pool: objects=list(pool.map(compile_one,enumerate(sources)))

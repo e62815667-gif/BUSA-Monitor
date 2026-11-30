@@ -101,8 +101,8 @@ private:
         lv_obj_set_style_bg_grad_color(o,color(active?0x0e502d:0x081822),0);
         lv_obj_set_style_bg_grad_dir(o,LV_GRAD_DIR_VER,0);
     }
-    static constexpr int TOP=30, NAV=44, PAD=3, GAP=3, SCENE=154, METRICS=32, RELAYS=0;
-    static_assert(TOP+NAV+2*PAD+SCENE+METRICS+RELAYS+2*GAP==272,"Home must fit native display");
+    static constexpr int TOP=30, NAV=44, PAD=3, GAP=3, SCENE=192, METRICS=0, RELAYS=0;
+    static_assert(TOP+NAV+2*PAD+SCENE==272,"Home must fit native display");
     static void flush(lv_disp_drv_t* d,const lv_area_t* a,lv_color_t* p){
         auto* self=static_cast<Interface*>(d->user_data);
         if(!self->frameOpen_){self->frameStart_=millis();self->frameOpen_=true;}
@@ -310,6 +310,15 @@ private:
         const auto* font=lv_txt_get_width(s.c_str(),s.length(),&busa_font,0,LV_TEXT_FLAG_NONE)>112?&busa_font_small:&busa_font;
         if(lv_obj_get_style_text_font(o,0)!=font)lv_obj_set_style_text_font(o,font,0);set(o,s);
     }
+    void homeReading(lv_obj_t* o,const String& s){
+        if(!o)return;
+        const int width=lv_obj_get_width(o);
+        const lv_font_t* font=&busa_font;
+        if(lv_txt_get_width(s.c_str(),s.length(),font,0,LV_TEXT_FLAG_NONE)>width)font=&busa_font;
+        if(lv_txt_get_width(s.c_str(),s.length(),font,0,LV_TEXT_FLAG_NONE)>width)font=&busa_font_small;
+        if(lv_obj_get_style_text_font(o,0)!=font)lv_obj_set_style_text_font(o,font,0);
+        set(o,s);
+    }
     void buildTouchModal(lv_obj_t* root){
         touchModal_=plain(root,WIDTH,HEIGHT-TOP);lv_obj_set_pos(touchModal_,0,TOP);
         lv_obj_set_style_bg_color(touchModal_,color(paper()),0);lv_obj_set_style_bg_opa(touchModal_,LV_OPA_COVER,0);
@@ -356,15 +365,15 @@ private:
         cancelKeyEdit(false);keyCount_=0;keyFocus_=-1;
         auto* root=lv_scr_act();homeArt_=nullptr;calcNotes_=nullptr;touchModal_=nullptr;touchTitle_=nullptr;keyboard_=nullptr;touchEditor_=nullptr;touchTarget_=nullptr;lv_obj_clean(root);rootStyle(root);lv_obj_clear_flag(root,LV_OBJ_FLAG_SCROLLABLE);
         auto* top=plain(root,WIDTH,TOP);lv_obj_set_pos(top,0,0);
-        auto* title=at(top,"BUSA MONITOR",6,0);lv_obj_set_width(title,127);
+        auto* title=at(top,"BUSA MONITOR",6,7);lv_obj_set_width(title,127);
         clock_=at(top,"—",139,6,&busa_font_nav);lv_obj_set_width(clock_,127);
         lv_label_set_long_mode(clock_,LV_LABEL_LONG_DOT);
         lv_obj_set_style_text_color(clock_,color(muted()),0);
-        for(int i=0;i<3;++i){static const char* names[]={"Wi-Fi","Google","ESP32"};auto* p=plain(top,65,18);lv_obj_set_pos(p,273+i*68,5);
+        for(int i=0;i<3;++i){static const char* names[]={"Wi-Fi","Google","ESP32"};auto* p=plain(top,59,20);lv_obj_set_pos(p,291+i*62,5);
             lv_obj_set_style_radius(p,9,0);lv_obj_set_style_border_width(p,1,0);lv_obj_set_style_border_color(p,color(line()),0);
-            statusDots_[i]=plain(p,5,5);lv_obj_set_style_radius(statusDots_[i],LV_RADIUS_CIRCLE,0);lv_obj_set_style_bg_opa(statusDots_[i],LV_OPA_COVER,0);lv_obj_set_pos(statusDots_[i],6,7);
-            auto* pillLabel=at(p,names[i],15,2,&busa_font_small);
-            lv_obj_set_width(pillLabel,46);lv_obj_set_style_text_align(pillLabel,LV_TEXT_ALIGN_CENTER,0);}
+            statusDots_[i]=plain(p,5,5);lv_obj_set_style_radius(statusDots_[i],LV_RADIUS_CIRCLE,0);lv_obj_set_style_bg_opa(statusDots_[i],LV_OPA_COVER,0);lv_obj_set_pos(statusDots_[i],5,8);
+            auto* pillLabel=at(p,names[i],13,1,&busa_font_small);
+            lv_obj_set_width(pillLabel,43);lv_obj_set_style_text_align(pillLabel,LV_TEXT_ALIGN_CENTER,0);}
         body_=lv_obj_create(root);lv_obj_set_pos(body_,0,TOP);lv_obj_set_size(body_,WIDTH,HEIGHT-TOP-NAV);
         lv_obj_set_style_bg_color(body_,color(paper()),0);lv_obj_set_style_border_width(body_,0,0);lv_obj_set_style_radius(body_,0,0);
         lv_obj_set_style_pad_all(body_,PAD,0);lv_obj_set_style_pad_row(body_,GAP,0);lv_obj_set_flex_flow(body_,LV_FLEX_FLOW_COLUMN);
@@ -380,6 +389,8 @@ private:
         wifiList_=nullptr;networkCount_=0;chart_=nullptr;graphNotice_=nullptr;graphUnit_=nullptr;for(auto& p:graphPlots_)p=nullptr;for(auto& s:series_)s=nullptr;for(auto& y:graphY_)for(auto& l:y)l=nullptr;for(auto& l:graphLegend_)l=nullptr;resultLabel_=nullptr;pageStatus_=nullptr;pageCounter_=nullptr;pageContent_="";pageOffset_=0;scanPending_=false;
         syncNavFocus();
         lv_obj_clear_flag(body_,LV_OBJ_FLAG_SCROLLABLE);lv_obj_set_scrollbar_mode(body_,LV_SCROLLBAR_MODE_OFF);
+        lv_obj_set_style_text_font(clock_,page_==0?&busa_font:&busa_font_nav,0);
+        lv_obj_set_pos(clock_,137,7);lv_obj_set_width(clock_,148);
         lv_obj_set_style_pad_row(body_,page_==0?GAP:2,0);
         switch(page_){case 0:home();break;case 1:temperatures();break;case 2:water();break;case 3:graphs();break;case 4:calculator();break;case 5:settings();break;}
         lv_obj_update_layout(body_);
@@ -392,71 +403,67 @@ private:
             geometryReadAttempted_=send(Route::geometryRead,{});
         }
     }
-    // Approved DESIGN-003: no separate bottom relay bar; statuses are visual only.
     void homeTemperatures(lv_obj_t* scene){
-        static const int xs[]={8,8,362,362},ys[]={61,2,61,2};
+        static const int xs[]={8,8,362,362},ys[]={47,2,47,2};
         for(int i=0;i<4;++i){
-            auto* frame=homeTempFrames_[i]=plain(scene,i<2?118:110,56);
+            auto* frame=homeTempFrames_[i]=plain(scene,i<2?118:110,46);
             lv_obj_set_pos(frame,xs[i],ys[i]);
             lv_obj_set_style_radius(frame,5,0);
             lv_obj_set_style_bg_opa(frame,LV_OPA_TRANSP,0);
             lv_obj_set_style_border_width(frame,1,0);
             lv_obj_set_style_border_color(frame,color(paper()),0);
-            auto* name=at(frame,i==3?"Авария":sensor(i),4,2,&busa_font);
-            lv_obj_update_layout(name);
-            auto* reading=live_[4+i]=at(frame,"—",4,2+lv_obj_get_height(name)+3,&busa_font_value);
+            auto* name=at(frame,i==3?"Верх":sensor(i),4,0,&busa_font_small);
+            auto* reading=live_[4+i]=at(frame,"—",4,18,&busa_font_value);
             lv_obj_set_style_text_color(reading,color(colors_[i]),0);
-            if(i>=2){for(auto* item:{name,reading}){
-                lv_obj_set_width(item,102);
-                lv_obj_set_style_text_align(item,LV_TEXT_ALIGN_RIGHT,0);
-            }}
+            for(auto* item:{name,reading}){
+                lv_obj_set_width(item,i<2?110:102);
+                lv_obj_set_style_text_align(item,LV_TEXT_ALIGN_LEFT,0);
+                lv_label_set_long_mode(item,LV_LABEL_LONG_CLIP);
+            }
+        }
+    }
+    void homeMetrics(lv_obj_t* scene){
+        static const char* titles[]={"Расход","Объём","Отбор","Собрано"};
+        static const int xs[]={12,12,366,366},ys[]={94,137,94,137};
+        for(int i=0;i<4;++i){
+            at(scene,titles[i],xs[i],ys[i],&busa_font);
+            live_[8+i]=at(scene,"—",xs[i],ys[i]+19,&busa_font);
+            lv_obj_set_size(live_[8+i],i<2?112:106,19);
+            lv_label_set_long_mode(live_[8+i],LV_LABEL_LONG_CLIP);
         }
     }
     void home(){
         auto* scene=plain(body_,LV_PCT(100),SCENE);
         homeArt_=plain(lv_scr_act(),BUSA_ASSET_W,BUSA_ASSET_H);
-        lv_obj_set_pos(homeArt_,(WIDTH-BUSA_ASSET_W)/2,7);
+        lv_obj_set_pos(homeArt_,(WIDTH-BUSA_ASSET_W)/2,TOP+8);
         lv_obj_clear_flag(homeArt_,LV_OBJ_FLAG_CLICKABLE);
         lv_obj_move_foreground(touchModal_);
         auto* center=homeArt_;
         auto* im=lv_img_create(center);
         lv_img_set_src(im,&art_);lv_img_set_antialias(im,true);lv_obj_center(im);
-        for(unsigned i=0;i<7;++i){auto* dot=plain(center,3,3);
+        for(unsigned i=0;i<7;++i){auto* dot=plain(center,2,2);
             lv_obj_set_style_bg_color(dot,color(i<4?0x38bdf8:0xc5fffa),0);
             lv_obj_set_style_bg_opa(dot,LV_OPA_COVER,0);
-            lv_obj_set_style_radius(dot,LV_RADIUS_CIRCLE,0);motion_[i]=dot;}
+            lv_obj_set_style_radius(dot,LV_RADIUS_CIRCLE,0);
+            lv_obj_add_flag(dot,LV_OBJ_FLAG_HIDDEN);motion_[i]=dot;}
         homeTemperatures(scene);
-        live_[0]=at(scene,"—",10,135,&busa_font);
-        lv_obj_set_width(live_[0],152);
-        homeAlarm_=plain(scene,106,22);
-        lv_obj_set_pos(homeAlarm_,366,110);
+        homeMetrics(scene);
+        live_[0]=at(scene,"—",12,175,&busa_font_small);
+        lv_obj_set_width(live_[0],118);
+        homeAlarm_=plain(scene,106,19);
+        lv_obj_set_pos(homeAlarm_,366,2);
         lv_obj_set_style_radius(homeAlarm_,4,0);
-        lv_obj_set_style_bg_opa(homeAlarm_,LV_OPA_TRANSP,0);
+        lv_obj_set_style_bg_color(homeAlarm_,color(paper()),0);
+        lv_obj_set_style_bg_opa(homeAlarm_,LV_OPA_COVER,0);
         lv_obj_set_style_border_width(homeAlarm_,1,0);
         lv_obj_set_style_border_color(homeAlarm_,color(0xff6473),0);
-        auto* alert=at(homeAlarm_,"АВАРИЯ",2,1,&busa_font);
+        auto* alert=at(homeAlarm_,"АВАРИЯ",2,0,&busa_font_small);
         lv_obj_set_width(alert,102);
         lv_obj_set_style_text_color(alert,color(0xff6473),0);
         lv_obj_set_style_text_align(alert,LV_TEXT_ALIGN_CENTER,0);
         lv_obj_add_flag(homeAlarm_,LV_OBJ_FLAG_HIDDEN);
-        live_[1]=at(scene,"—",337,135,&busa_font);
-        lv_obj_set_width(live_[1],136);
-        lv_obj_set_style_text_align(live_[1],LV_TEXT_ALIGN_RIGHT,0);
-        auto* m=plain(body_,LV_PCT(100),METRICS);
-        lv_obj_set_style_bg_color(m,color(surface()),0);
-        lv_obj_set_style_bg_opa(m,LV_OPA_COVER,0);glass(m);
-        lv_obj_set_style_border_width(m,1,0);
-        lv_obj_set_style_border_color(m,color(line()),0);
-        lv_obj_set_style_radius(m,6,0);
-        for(int i=0;i<4;++i){
-            if(i){auto* separator=plain(m,1,22);
-                lv_obj_set_pos(separator,i*118,5);
-                lv_obj_set_style_bg_color(separator,color(line()),0);
-                lv_obj_set_style_bg_opa(separator,LV_OPA_COVER,0);}
-            live_[8+i]=at(m,"—",4+i*118,7,&busa_font_small);
-            lv_obj_set_width(live_[8+i],112);
-            lv_label_set_long_mode(live_[8+i],LV_LABEL_LONG_DOT);
-        }
+        live_[1]=at(scene,"—",366,175,&busa_font_small);
+        lv_obj_set_width(live_[1],106);
     }
     lv_obj_t* statusLabel(lv_obj_t* parent,int width=LV_PCT(100),int height=26){
         auto* l=smallLabel(parent,"");lv_obj_set_size(l,width,height);lv_label_set_long_mode(l,LV_LABEL_LONG_DOT);return l;
@@ -1020,10 +1027,10 @@ private:
             setInk(live_[0],!known?muted():normal?0x53d486:0xff6473);
             setInk(live_[1],!known?muted():normal?0x53d486:0xff6473);
             const auto rate=d["water"]["lpm"];
-            set(live_[8],String("Расход ")+(ok&&!rate.isNull()?fmt(rate.as<double>()*60)+" л/ч":"—"));
-            set(live_[9],String("Объём ")+measured(d["water"]["total_l_estimate"]," л",1));
-            set(live_[10],String("Отбор ")+measured(d["collection"]["ml_per_min"]," мл/мин",1));
-            set(live_[11],String("Собрано ")+measured(d["collection"]["total_ml"]," мл",1));
+            homeReading(live_[8],ok&&!rate.isNull()?fmt(rate.as<double>()*60)+" л/ч":"—");
+            homeReading(live_[9],measured(d["water"]["total_l_estimate"]," л",1));
+            homeReading(live_[10],measured(d["collection"]["ml_per_min"]," мл/мин",1));
+            homeReading(live_[11],measured(d["collection"]["total_ml"]," мл",1));
         }else if(page_==1){for(int i=0;i<4;++i)set(live_[i],measured(d["temperatures"][i]["c"]," °C",1));}
         else if(page_==2){auto rate=d["water"]["lpm"];set(live_[0],ok&&!rate.isNull()?fmt(rate.as<double>()*60)+" л/ч":"—");
             set(live_[1],measured(d["water"]["total_l_estimate"]," л",1));
@@ -1050,10 +1057,21 @@ private:
             if(!active){if(!lv_obj_has_flag(motion_[i],LV_OBJ_FLAG_HIDDEN))lv_obj_add_flag(motion_[i],LV_OBJ_FLAG_HIDDEN);continue;}
             if(lv_obj_has_flag(motion_[i],LV_OBJ_FLAG_HIDDEN))lv_obj_clear_flag(motion_[i],LV_OBJ_FLAG_HIDDEN);
             const int t=int((now%4000u+unsigned(i)*920u)%4000u);int x=0,y=0;
-            if(i<2){x=142;y=1144-t*8/40;}else if(i==2){x=684+t*2/40;y=367;}else if(i==3){x=788+t*2/40;y=913;}
-            else{x=300+(i-4)*90;y=1420-t/40;}
+            if(i<2){
+                const int distance=t*224/4000;
+                if(distance<145){x=35;y=158-distance;}
+                else{x=35+distance-145;y=13;}
+            }else if(i==2){
+                const int distance=t*130/4000;
+                if(distance<47){x=135+distance;y=36;}
+                else if(distance<60){const float a=(distance-47)*1.5707963f/13;x=182+int(13*sinf(a));y=49-int(13*cosf(a));}
+                else if(distance<76){x=195;y=49+distance-60;}
+                else if(distance<96){const float a=(distance-76)*1.5707963f/20;x=182+int(13*cosf(a));y=65+int(23*sinf(a));}
+                else{x=182-(distance-96);y=88;}
+            }else if(i==3){x=165+t*50/4000;y=108;}
+            else{x=72+(i-4)*12;y=171-t*17/4000;}
             // LVGL invalidation only when the quantized display position changes.
-            const int16_t px=x*BUSA_ASSET_W/1024,py=y*BUSA_ASSET_H/1536;
+            const int16_t px=x*BUSA_ASSET_W/224,py=y*BUSA_ASSET_H/188;
             if(lv_obj_get_x(motion_[i])!=px||lv_obj_get_y(motion_[i])!=py)lv_obj_set_pos(motion_[i],px,py);}
     }
     Hardware& hw_;DisplaySession& session_;Preferences prefs_;
