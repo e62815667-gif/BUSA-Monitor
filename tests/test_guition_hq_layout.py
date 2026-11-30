@@ -24,7 +24,13 @@ for text in ('ТЭН откл.','ТЭН вкл.','Кран закрыт','Кра
 assert 'Тихо' not in u
 assert 'lv_obj_clear_flag(body_,LV_OBJ_FLAG_SCROLLABLE)' in u
 assert 'busa_font_small' in u and 'busa_font_value' in u
-assert 'for(int i=0;i<10;)' in u
+diag=u[u.index('    void diagnosticView(){'):u.index('    void settings(){')]
+expected=['Экран','Клавиатура','Реле','Датчики','Wi-Fi / Google','ESP32','Расходомер']
+web=(root/'firmware/BUSA_1M_WIFI_3v_GOOGLE/BUSA_Main.h').read_text()
+assert re.findall(r'data-diag-btn="[^"]+"[^>]*>([^<]+)<',web)==expected
+assert re.search(r'static const char\* tabs\[\]=\{([^}]+)\}',diag).group(1).replace('"','').split(',')==expected
+assert 'button(r,tabs[i],420+i,156)' in diag and 'button(body_,tabs[6],426)' in diag
+assert 'pagedResult' in diag and 'if(sub_==6){diagnosticView();return;}' in u
 assert 'lv_keyboard_set_textarea(self->keyboard_,self->touchEditor_)' in u
 assert 'lv_obj_set_height(self->body_,HEIGHT-TOP-128)' not in u
 print('PASS: native 480x272 layout contract, labels, fonts, and keyboard bounds')

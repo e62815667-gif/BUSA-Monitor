@@ -17,6 +17,12 @@ int main(){
         if(tab==3)assert(text.find("ROM: 28AA · CRC=true")!=std::string::npos);
         if(tab==6){assert(text.find("неполный")!=std::string::npos);assert(text.find("ИЗМЕРЕНИЕ НЕДОСТОВЕРНО")!=std::string::npos);}
     }
+    JsonDocument learning;assert(!deserializeJson(learning,raw));
+    auto first=render(learning.as<JsonVariantConst>(),1);
+    assert(first.find("Состояние: Обучение 3/20\nСледующая клавиша: F2\n")==0);
+    learning["keypad"]["learning"]=false;learning["ir_remote"]["learning"]=true;learning["ir_remote"]["step"]=4;learning["ir_remote"]["expected"]="5";
+    first=render(learning.as<JsonVariantConst>(),1);
+    assert(first.find("ИК-пульт: Обучение 4/17\nСледующая кнопка: 5\n")==0);
     JsonDocument missing;assert(render(missing.as<JsonVariantConst>(),0).find("Состояние: —")!=std::string::npos);
     assert(render(missing.as<JsonVariantConst>(),2).find("Неактивен")==std::string::npos);
     assert(!validTab(8)&&render(missing.as<JsonVariantConst>(),8).empty());

@@ -70,8 +70,14 @@ inline void screen(std::string& out,JsonVariantConst s){
 }
 inline void keys(std::string& out,JsonVariantConst s){
     auto q=s["keypad"],d=s["diagnostics"],k=d["keyboard"],i=d["i2c"],p=d["pcf8575"],ir=s["ir_remote"];
+    if(q["learning"].as<bool>()){
+        line(out,"Состояние",learned(q,20,"Сохранена","НЕТ"));line(out,"Следующая клавиша",val(q["expected"]));
+    }else if(ir["learning"].as<bool>()){
+        line(out,"ИК-пульт",learned(ir,17,"Сохранён","Не обучен"));line(out,"Следующая кнопка",val(ir["expected"]));
+    }
     line(out,"PCF8575",yes(s["modules"]["pcf8575"],"Найден","Нет"));
-    line(out,"Состояние",learned(q,20,"Сохранена","НЕТ"));line(out,"Следующая клавиша",val(q["expected"]));line(out,"Контакты",val(q["raw_pair"]));
+    if(!q["learning"].as<bool>()){line(out,"Состояние",learned(q,20,"Сохранена","НЕТ"));line(out,"Следующая клавиша",val(q["expected"]));}
+    line(out,"Контакты",val(q["raw_pair"]));
     line(out,"Клавиатура",val(q["message"]));line(out,"PCF",hex(k["pcf_address"])+" · idle="+val(k["idle_hex"])+" · low="+val(k["low_hex"]));
     line(out,"Сканирование",val(k["raw_pair"])+" · ошибка="+val(k["scan_error"]));
     line(out,"I2C GPIO40/41",std::string("ACK total=")+val(i["ack_total"]));
@@ -99,7 +105,7 @@ inline void network(std::string& out,JsonVariantConst s){
 }
 inline void esp(std::string& out,JsonVariantConst s){
     auto d=s["diagnostics"],t=d["tft"],e=d["esp32"],w=d["wifi"],f=d["water_flow"],p=s["performance"];
-    line(out,"Прошивка",val(s["firmware"]));char time[32];if(s["uptime_ms"].is<uint32_t>()){busa_presentation::duration(time,sizeof(time),s["uptime_ms"].as<uint32_t>());line(out,"Время работы",time);}else line(out,"Время работы","—");
+    line(out,"Прошивка",s["firmware"].is<const char*>()?busa_presentation::firmwareLabel(s["firmware"].as<const char*>()):"—");char time[32];if(s["uptime_ms"].is<uint32_t>()){busa_presentation::duration(time,sizeof(time),s["uptime_ms"].as<uint32_t>());line(out,"Время работы",time);}else line(out,"Время работы","—");
     line(out,"TFT",val(t["profile"])+" · rotation="+val(t["rotation"])+" · init="+val(t["init_sent"]));
     line(out,"ESP32",val(e["chip"])+" · heap="+val(e["free_heap_bytes"])+" · flash="+val(e["flash_bytes"])+" · reset="+val(e["reset_reason_code"]));
     line(out,"Wi-Fi",std::string("AP=")+val(w["ap_running"])+" · clients="+val(w["ap_clients"])+" · STA="+val(w["sta_connected"])+" · RSSI="+val(w["sta_rssi_dbm"]));
