@@ -3,7 +3,11 @@ import re
 r=Path(__file__).resolve().parents[1]
 u=(r/'firmware/BUSA_Display_N4R8/BUSA_TouchUI.h').read_text()
 home=u[u.index('    void home(){'):u.index('    void temperatures(){')]
-assert all('String("'+x+' ")' in u for x in ('Расход','Объём','Отбор','Собрано')), 'four single-line metric readings required'
+assert 'static const char* names[]={"Расход","Объём","Отбор","Собрано"}' in home
+assert 'live_[8+i]=at(scene,"—",x,y+15,&busa_font)' in home
+assert 'const int x=i<2?7:352,y=91+(i%2)*37' in home
+assert 'lv_obj_set_style_text_align(item,i<2?LV_TEXT_ALIGN_LEFT:LV_TEXT_ALIGN_RIGHT,0)' in home
+assert all(f'metric(live_[{i}]' in u for i in range(8,12)), 'four live metric readings required'
 assert 'live_[11]=at(scene' not in home
 homeTemps=u[u.index('    void homeTemperatures('):u.index('    void home(){')]
 assert 'homeTemperatures(scene)' in home
@@ -24,8 +28,8 @@ print('PASS fixed layout, overlay editor, metrics, paginated text and geometry-o
 nums={k:int(v) for k,v in re.findall(r'\b(TOP|NAV|PAD|GAP|SCENE|METRICS|RELAYS)=(\d+)',u)}
 body=272-nums['TOP']-nums['NAV']-2*nums['PAD']
 assert body==192
-assert nums['SCENE']+nums['METRICS']+nums['RELAYS']+2*nums['GAP']==body
-assert nums['RELAYS']==0 and nums['SCENE']>=150, 'approved statuses must be placed inside temperature scene'
+assert nums['SCENE']==body
+assert nums['SCENE']==192, 'all metrics and status indicators fit inside the scene'
 # Geometry of all dense screens; bounds of fixed-height children, plus flex row gaps.
 # Label font generation uses 12px condensed (measured line height 17 px); host LVGL tests check actual glyph bounds.
 assert 'row(body_,70)' in u and 'panel(r,235,70)' in u and 'row(p,20)' in u and 'row(p,42)' in u

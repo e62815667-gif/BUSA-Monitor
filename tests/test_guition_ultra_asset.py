@@ -3,7 +3,7 @@ from PIL import Image
 import re, subprocess, sys, tempfile
 root=Path(__file__).resolve().parents[1]
 im=Image.open(root/'firmware/BUSA_Display_N4R8/BUSA_Design003Art.png').convert('RGBA')
-assert im.size==(190,182), 'approved DESIGN-003 image must have full native source resolution'
+assert im.size==(214,176), 'approved DESIGN-003 image must have full native source resolution'
 p=root/'display_delivery/microSD/busa/rig.rgb565a'
 b=p.read_bytes()
 assert len(b)==im.width*im.height*3
