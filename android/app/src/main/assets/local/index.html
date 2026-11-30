@@ -1312,7 +1312,7 @@ html:root.busaDesign section.holoHome.busaApprovedHome003 .approvedTemp.temp2 st
 <p class="hint">Выбирайте только DISPLAY_OTA.bin. Передача выполняется через основную плату по UART.</p>
 <input type="file" accept=".bin" id="displayFirmwareFile">
 <button type="button" class="full" id="displayManualUpdate" disabled>Обновить экран</button>
-<progress id="displayOtaProgress" max="100" value="0" style="width:100%"></progress>
+<progress id="displayOtaProgress" max="100" value="0" style="width:100%" hidden></progress>
 <p id="displayUpdateResult" role="status">Проверка связи с экраном</p></div></div>
 <div class="card settingCard" data-stab="9" hidden><h2>Отбор и вода</h2>
 <div class="chartTabs" role="tablist" aria-label="Датчик"><button type="button" data-liquid-tab="collection" class="on" aria-selected="true">Отбор</button><button type="button" data-liquid-tab="water" aria-selected="false">Вода</button></div>
@@ -2277,8 +2277,10 @@ request();
    el('displayOtaVersion').textContent=data.firmware||'—';
    button.disabled=!data.capable||active.has(data.state);
    progress.value=data.size?Math.min(100,Math.floor(100*data.confirmed/data.size)):0;
+   progress.hidden=!active.has(data.state);
+   message.classList.toggle('green',data.state==='success'&&!uploadError);
    message.textContent=active.has(data.state)?messages[data.state]:uploadError||((data.state==='success'||data.state==='error')?messages[data.state]:data.capable?messages.idle:'Нет связи или экран не поддерживает OTA');
-  }catch(e){button.disabled=true;message.textContent='Нет связи с основной платой. Результат не подтверждён';}
+  }catch(e){button.disabled=true;message.classList.toggle('green',false);message.textContent='Нет связи с основной платой. Результат не подтверждён';}
   finally{polling=false;document.busaOtaStatusPolling=false;}
  }
  function select(display){
@@ -2291,9 +2293,10 @@ request();
  button.onclick=async()=>{
   if(uploading)return;
   const file=el('displayFirmwareFile').files[0];
-  if(!file||!file.name.endsWith('.bin')||file.size<60000||file.size>0x1c0000){message.textContent='Выберите подходящий OTA BIN экрана';return;}
+  if(!file||!file.name.endsWith('.bin')||file.size<60000||file.size>0x1c0000){message.classList.toggle('green',false);message.textContent='Выберите подходящий OTA BIN экрана';return;}
   if(!confirm('Подтвердите обновление экрана GUITION N4R8. Не отключайте питание.'))return;
-  uploading=true;document.busaOtaUploading=true;uploadError='';button.disabled=true;progress.value=0;
+  uploading=true;document.busaOtaUploading=true;uploadError='';button.disabled=true;progress.value=0;progress.hidden=false;
+  message.classList.toggle('green',false);message.textContent=messages.receiving;
   try{
    const r=await fetch('/api/display-ota/prepare',{method:'POST',body:new URLSearchParams({confirm:'YES',size:String(file.size)})});
    if(!r.ok)throw Error(await r.text());
@@ -2306,7 +2309,7 @@ request();
    });
    document.busaOtaTransfer=true;
    message.textContent='Файл принят. Ожидается подтверждение экрана';
-  }catch(e){uploadError='Ошибка: '+e.message;message.textContent=uploadError;}
+  }catch(e){uploadError='Ошибка: '+e.message;message.textContent=uploadError;progress.hidden=true;}
   finally{uploading=false;document.busaOtaUploading=false;refresh();}
  };
  setInterval(refresh,2000);
