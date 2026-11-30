@@ -196,7 +196,7 @@ checks=r'''
             assert(frame==homeTempFrames_[i]);assert(lv_obj_get_child_cnt(frame)==2);
             auto* name=lv_obj_get_child(frame,0);auto* reading=lv_obj_get_child(frame,1);
             assert(reading==live_[4+i]);
-            assert(!strcmp(lv_label_get_text(name),i==0?"Вода":i==1?"Колонна":i==2?"Куб":"Верх"));
+            assert(!strcmp(lv_label_get_text(name),i==0?"Вода":i==1?"Колонна":i==2?"Куб":"Авария"));
             lv_area_t box;lv_obj_get_coords(frame,&box);
             assert(box.x1>=sceneArea.x1 && box.x2<=sceneArea.x2 && box.y1>=sceneArea.y1 && box.y2<=sceneArea.y2);
             for(const char* value:{"—","-55,0 °C","125,0 °C","23,9 °C"}){
