@@ -993,9 +993,11 @@ private:
     void activateButton(lv_obj_t* obj,int id){
         cancelKeyEdit(false);
         const uint32_t generation=viewGeneration_;
+        const bool enteringLearning=page_==5&&sub_==6&&diagnosticTab_<0&&(id==421||id==435);
         if(id<100||id>=106){sectionEntered_=true;focusObject(obj);}
         action(id);
-        if(sectionEntered_&&generation!=viewGeneration_)focusAction(id);
+        // Keep the explicit child-entry focus even when the new view reuses the tab ID.
+        if(sectionEntered_&&generation!=viewGeneration_&&!enteringLearning)focusAction(id);
     }
     int fieldIndex(lv_obj_t* obj)const{for(int i=0;i<8;++i)if(fields_[i]==obj)return i;return -1;}
     void keyHint(const String& s){set(pageStatus_?pageStatus_:resultLabel_,s);}
