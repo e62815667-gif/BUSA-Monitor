@@ -176,7 +176,7 @@ checks=r'''
         lv_obj_set_style_border_width(body_,0,0);lv_obj_set_style_radius(body_,0,0);
         lv_obj_set_style_pad_all(body_,PAD,0);lv_obj_set_style_pad_row(body_,2,0);
         lv_obj_set_flex_flow(body_,LV_FLEX_FLOW_COLUMN);lv_obj_clear_flag(body_,LV_OBJ_FLAG_SCROLLABLE);
-        nav_=nullptr;controls.clear();for(auto& p:fields_)p=nullptr;for(auto& p:live_)p=nullptr;
+        nav_=nullptr;resultLabel_=pageCounter_=pageStatus_=nullptr;diagReadDue_=false;controls.clear();for(auto& p:fields_)p=nullptr;for(auto& p:live_)p=nullptr;
     }
     void assertFits(lv_obj_t* o){
         lv_area_t a;lv_obj_get_coords(o,&a);
@@ -274,24 +274,35 @@ checks=r'''
         std::puts("PASS native LVGL graph pages, distinct series, larger plot, axis geometry, unobtrusive status and trace width");
     }
     void verifyDiagnosticViews(){
-        for(int tab=-1;tab<8;++tab){
+        for(int tab=-1;tab<9;++tab){
             init();diagnosticTab_=tab;diagnosticView();lv_obj_update_layout(body_);
             for(auto* c:controls){assertFits(c);labelFits(lv_obj_get_child(c,0));}
             for(unsigned i=0;i<lv_obj_get_child_cnt(body_);++i)assertFits(lv_obj_get_child(body_,i));
             if(tab<0){
-                assert(controls.size()==8);const char* names[]={"Экран","Клавиатура","Реле","Датчики","Wi-Fi / Google","ESP32","Расходомер"};
-                for(int i=0;i<7;++i)assert(!strcmp(lv_label_get_text(lv_obj_get_child(controls[i+1],0)),names[i]));
+                assert(controls.size()==9);const char* names[]={"Экран","Клавиатура","Реле","Датчики","Wi-Fi / Google","ESP32","Расходомер","ИК-пульт"};
+                for(int i=0;i<8;++i)assert(!strcmp(lv_label_get_text(lv_obj_get_child(controls[i+1],0)),names[i]));
                 lv_area_t a,b,c;lv_obj_get_coords(controls[1],&a);lv_obj_get_coords(controls[2],&b);lv_obj_get_coords(controls[3],&c);
                 assert(a.y1==b.y1&&b.y1==c.y1&&a.x2<b.x1&&b.x2<c.x1);
+            }else if(tab==1||tab==8){
+                assert(resultLabel_&&!pageCounter_&&diagReadDue_);
+                const char* keys[]={"Диагностика","Клавиатура 5×4","ИК-пульт","Начать обучение 20 клавиш","Считать и далее","Назад на шаг","Отмена"};
+                const char* ir[]={"Диагностика","Клавиатура 5×4","ИК-пульт","Обучить пульт — 17 кнопок","Отменить обучение пульта"};
+                assert(controls.size()==(tab==1?7u:5u));
+                for(unsigned i=0;i<controls.size();++i)assert(!strcmp(lv_label_get_text(lv_obj_get_child(controls[i],0)),tab==1?keys[i]:ir[i]));
+                const String response="ИК-пульт: Обучение 4/17\nСледующая кнопка: 5\nPCF8575: Найден\nСостояние: Сохранена\nСледующая клавиша: —\nКонтакты: P0-P1\nКлавиатура: Готова\nPCF: 0x20\nИК-пульт\nСостояние: Обучение 4/17\nСледующая кнопка: 5\nПульт: Нажмите 5\n";
+                const String expected=tab==1?"Состояние: Сохранена\nСледующая клавиша: —\nPCF8575: Найден · Контакты: P0-P1\nКлавиатура: Готова":"Состояние: Обучение 4/17\nСледующая кнопка: 5\nПульт: Нажмите 5\n";
+                const String summary=learningSummary(response,tab==8);assert(summary==expected);
+                assert(learningSummary("Нет связи",tab==8)=="Нет связи");
+                lv_label_set_text(resultLabel_,summary.c_str());lv_obj_update_layout(body_);labelFits(resultLabel_);assertFits(pageStatus_);
             }else{
                 assert(resultLabel_&&pageCounter_&&diagReadDue_);
                 String sample;for(unsigned i=0;i<pageLines_;++i){if(i)sample+='\n';sample+="Диагностика: 12345";}
                 lv_label_set_text(resultLabel_,sample.c_str());lv_obj_update_layout(body_);labelFits(resultLabel_);
                 assertFits(pageStatus_);assertFits(pageCounter_);
-                assert(controls.size()==(tab==0?6u:tab==1?9u:tab==5||tab==7?4u:3u));
+                assert(controls.size()==(tab==0?6u:tab==5||tab==7?4u:3u));
             }
         }
-        std::puts("PASS seven diagnostics tabs, report and native geometry in active theme");
+        std::puts("PASS separate keyboard/IR tabs, diagnostic report, no learning pagination and native geometry in active theme");
     }
     void verifyWifiStyle(){
         init();settingsHeader("Wi-Fi");wifiNetworkRow();lv_obj_update_layout(body_);
