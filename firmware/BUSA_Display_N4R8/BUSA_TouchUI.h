@@ -722,10 +722,11 @@ private:
             auto* r=row(body_,26);button(r,"Погасить экран",430,235);button(r,"Разбудить экран",431,235);
             button(body_,"Тест изображения",432);
         }else if(diagnosticTab_==1||diagnosticTab_==8){
+            lv_obj_set_style_pad_row(body_,1,0);
             auto* selector=row(body_,26);
             currentMode(button(selector,"Клавиатура 5×4",421,235),diagnosticTab_==1);
             currentMode(button(selector,"ИК-пульт",435,235),diagnosticTab_==8);
-            resultLabel_=smallLabel(body_,"—");lv_obj_set_size(resultLabel_,LV_PCT(100),64);
+            resultLabel_=smallLabel(body_,"—");lv_obj_set_size(resultLabel_,LV_PCT(100),68);
             lv_label_set_long_mode(resultLabel_,LV_LABEL_LONG_DOT);
             lv_obj_set_style_text_letter_space(resultLabel_,0,0);lv_obj_set_style_text_line_space(resultLabel_,0,0);
             if(diagnosticTab_==1){
