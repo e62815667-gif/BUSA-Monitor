@@ -40,7 +40,9 @@ struct Harness {
     int keyCount_=0,keyFocus_=-1,page_=0,sub_=-1,requestedTheme_=0,theme_=0,graphKind_=0,calcMode_=0;
     bool sectionEntered_=false,collectionConfig_=false;
     uint32_t viewGeneration_=0;
-    int pageOffset_=0,lastAction=-1,edits=0,diagnosticTab_=-1;
+    int pageOffset_=0,lastAction=-1,edits=0,diagnosticTab_=-1,diagQueuedAction_=0;
+    int pageStatus_=0;
+    void set(int,const char*){}
     void rememberCalc(){} void pageText(){}
     void beginKeyEdit(const KeyControl&){++edits;}
     void cancelKeyEdit(bool){}
@@ -54,7 +56,8 @@ struct Harness {
         if(page_==4){add(320,0,0);add(321,120,0);add(322,0,30);add(323,120,30);add(0,0,65,1);}
         else if(page_==5&&sub_<0){add(400,0,0);add(401,120,0);add(402,0,30);add(403,120,30);}
         else if(page_==5&&sub_==6){
-            if(diagnosticTab_<0){add(409,240,0);for(int i=0;i<7;++i)add(420+i,(i%3)*120,30+(i/3)*30);}
+            if(diagnosticTab_<0){add(409,240,0);for(int i=0;i<7;++i)add(420+i,(i%3)*120,30+(i/3)*30);add(435,120,90);}
+            else if(diagnosticTab_==1||diagnosticTab_==8){add(427,240,0);add(421,0,30);add(435,240,30);if(diagnosticTab_==1){add(217,0,90);add(218,240,90);add(219,0,120);add(220,240,120);}else{add(433,0,90);add(434,240,90);}}
             else {add(427,240,0);add(410,0,90);add(411,240,90);if(diagnosticTab_==5)add(428,0,120);}
         }
         else if(page_==5){add(409,0,0);add(0,0,30,1);}
@@ -100,6 +103,11 @@ int main(){
     h.action(105);h.sectionEntered_=true;h.action(406);assert(h.sub_==6&&h.diagnosticTab_==-1);
     for(int i=0;i<7;++i){h.focusAction(420+i);h.key(19);assert(h.diagnosticTab_==i&&h.focusedId()==427);
         h.key(15);assert(h.sub_==6&&h.diagnosticTab_==-1&&h.focusedId()==420+i);}
+    h.focusAction(435);h.key(19);assert(h.diagnosticTab_==8&&h.focusedId()==427);
+    h.focusAction(421);h.key(19);assert(h.diagnosticTab_==1&&h.focusedId()==421);
+    h.diagQueuedAction_=217;h.focusAction(435);h.key(19);assert(h.diagnosticTab_==1&&h.diagQueuedAction_==217);
+    h.diagQueuedAction_=0;h.key(19);assert(h.diagnosticTab_==8&&h.focusedId()==435);
+    h.key(15);assert(h.diagnosticTab_==-1&&h.focusedId()==435);
     h.focusAction(425);h.key(19);h.focusAction(428);h.key(19);assert(h.diagnosticTab_==7);
     h.key(15);assert(h.diagnosticTab_==-1&&h.focusedId()==425);
     std::puts("PASS all seven diagnostic tabs, report, ENT and ESC hierarchy");
