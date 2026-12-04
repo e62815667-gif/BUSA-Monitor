@@ -21,10 +21,24 @@ function positive(){tapNode(nativeNodes().find(n=>n.includes('resource-id="andro
 (async()=>{
  let device,page;
  async function attach(ready='window.busaCloudInstalled===true'){
+  // Resolve the current process's DevTools socket explicitly. Playwright's
+  // package-name discovery can miss the new socket after a force-stop/start.
+  // Retry transport discovery only; a UI/data assertion is never retried.
   for(let n=0;n<3;n++){
-   device=(await _android.devices())[0];page=await(await device.webView({pkg:'ru.busa.monitor'})).page();
+   device=(await _android.devices())[0];
+   const pid=adb('shell','pidof','ru.busa.monitor').toString().trim().split(/\s+/)[0];
+   assert(/^\d+$/.test(pid),'No BUSA process');
+   device.setDefaultTimeout(10000);
+   try{
+    const view=await device.webView({socketName:'webview_devtools_remote_'+pid});
+    page=await view.page();
+   }catch(e){
+    if(n===2||!(/Timeout|has been closed|Target closed/.test(String(e))))throw e;
+    console.log('Reconnecting WebView transport for process '+pid+': '+String(e));
+    await device.close();device=null;continue;
+   }
    try{await page.waitForFunction(ready,null,{timeout:60000});return;}
-   catch(e){if(!String(e).includes('has been closed')||n===2)throw e;await device.close();}
+   catch(e){if(!String(e).includes('has been closed')||n===2)throw e;await device.close();device=null;}
   }
  }
  async function restart(state){
