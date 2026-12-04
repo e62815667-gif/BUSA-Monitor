@@ -3,7 +3,7 @@ const html=fs.readFileSync('android/app/src/main/assets/local/index.html','utf8'
 const source=html.slice(html.indexOf('const decimal1='),html.indexOf('function renderHomeThresholds'));
 const nodes={};
 const get=id=>nodes[id]||(nodes[id]={textContent:'',after(){},classList:{values:new Set(),toggle(key,on){if(on)this.values.add(key);else this.values.delete(key);}}});
-const box={get,Intl,message(){},networkLeds(){},document:{querySelector(){return null;},createElement(){return {};}}};
+const box={get,Intl,message(){},networkLeds(){},document:{querySelectorAll(){return [];},querySelector(){return null;},createElement(){return {};}}};
 box.window=box;vm.createContext(box);vm.runInContext(source,box);
 vm.runInContext(fs.readFileSync('android/app/src/main/assets/cloud.js','utf8'),box);
 const sample=(at,total)=>({uptime_ms:at,water:{seen_pulses:true,total_l_estimate:total,calibrated:true}});
