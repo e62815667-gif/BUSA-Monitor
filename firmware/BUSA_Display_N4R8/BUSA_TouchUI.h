@@ -2,6 +2,7 @@
 #include <lvgl.h>
 #include <Preferences.h>
 #include <initializer_list>
+#include <string>
 #include <BUSA_KeyEvents.h>
 #include <BUSA_Presentation.h>
 #include "BUSA_GuitionHardware.h"
@@ -84,8 +85,8 @@ public:
                 const int queued=diagQueuedAction_;diagQueuedAction_=0;action(queued);
             }
             if(page_==5&&sub_==6&&diagnosticTab_>=0&&!waiting_&&!displaySleeping_&&!testOverlay_&&session_.connected()&&
-                (diagReadDue_||(diagnosticTab_<7&&uint32_t(now-lastDiagRead_)>=2000))){
-                diagReadDue_=false;lastDiagRead_=now;send(Route::diagnostics,{{"tab",String(diagnosticTab_)}});
+                (diagReadDue_||((diagnosticTab_<7||diagnosticTab_==8)&&uint32_t(now-lastDiagRead_)>=2000))){
+                diagReadDue_=false;lastDiagRead_=now;send(Route::diagnostics,{{"tab",String(diagnosticTab_==8?1:diagnosticTab_)}});
             }
         }
         lv_timer_handler();
@@ -634,7 +635,11 @@ private:
         calculate(false);
     }
     void pageText(){
-        if(!resultLabel_||!pageCounter_)return;
+        if(!resultLabel_)return;
+        if(!pageCounter_){
+            if(diagnosticTab_==1||diagnosticTab_==8)set(resultLabel_,learningSummary(pageContent_,diagnosticTab_==8));
+            return;
+        }
         const char* data=pageContent_.c_str();const uint32_t size=pageContent_.length();
         // Use LVGL's own line breaking so the fixed-height page fits its actual font.
         uint32_t starts[256]={0};unsigned pages=1;uint32_t pos=0;unsigned line=0;
@@ -653,6 +658,25 @@ private:
         pageLines_=lines;resultLabel_=smallLabel(body_,"—");lv_obj_set_size(resultLabel_,LV_PCT(100),height);
         lv_label_set_long_mode(resultLabel_,LV_LABEL_LONG_WRAP);lv_obj_set_style_text_letter_space(resultLabel_,0,0);lv_obj_set_style_text_line_space(resultLabel_,0,0);
         auto* r=row(body_,26);button(r,"Предыдущая",410,152);pageCounter_=smallLabel(r,"1 / 1");button(r,"Следующая",411,152);
+    }
+    // The existing UART diagnostics response contains both learning groups.
+    // Split it locally; the main-board API and learning commands are unchanged.
+    static String learningSummary(const String& body,bool remote){
+        const std::string source(body.c_str()),marker="\nИК-пульт\n";
+        const auto split=source.find(marker);
+        if(split==std::string::npos)return body;
+        if(remote)return String(source.substr(split+marker.size()).c_str());
+        const std::string keys=source.substr(0,split);
+        auto line=[&](const char* prefix){
+            const std::string start(prefix);
+            auto pos=keys.compare(0,start.size(),start)==0?size_t(0):keys.find("\n"+start);
+            if(pos==std::string::npos)return start+" —";
+            if(pos!=0)++pos;
+            return keys.substr(pos,keys.find('\n',pos)-pos);
+        };
+        const std::string result=line("Состояние:")+"\n"+line("Следующая клавиша:")+"\n"+
+            line("PCF8575:")+" · "+line("Контакты:")+"\n"+line("Клавиатура:");
+        return String(result.c_str());
     }
     static constexpr int settingsRightWidth=180;
     void settingsHeader(const char* title){
@@ -686,22 +710,30 @@ private:
     }
     void diagnosticView(){
         static const char* tabs[]={"Экран","Клавиатура","Реле","Датчики","Wi-Fi / Google","ESP32","Расходомер"};
-        static const char* titles[]={"Экран GUITION","Клавиатура 5×4 / ИК-пульт","Блок реле","Датчики T1–T4","Wi-Fi / Google","ESP32-S3","Расходомер охлаждающей воды","Диагностический отчёт"};
+        static const char* titles[]={"Экран GUITION","Клавиатура 5×4","Блок реле","Датчики T1–T4","Wi-Fi / Google","ESP32-S3","Расходомер охлаждающей воды","Диагностический отчёт","ИК-пульт"};
         if(diagnosticTab_<0){
             settingsHeader("Диагностика");
             for(int i=0;i<6;){auto* r=row(body_,26);for(int col=0;col<3;++col,++i)button(r,tabs[i],420+i,156);}
-            button(body_,tabs[6],426);return;
+            auto* r=row(body_,26);button(r,tabs[6],426,235);button(r,"ИК-пульт",435,235);return;
         }
         auto* top=row(body_,26);auto* title=smallLabel(top,titles[diagnosticTab_]);lv_obj_set_width(title,291);lv_label_set_long_mode(title,LV_LABEL_LONG_DOT);button(top,"Диагностика",427,settingsRightWidth);
         if(diagnosticTab_==0){
             pagedResult(51,3);
             auto* r=row(body_,26);button(r,"Погасить экран",430,235);button(r,"Разбудить экран",431,235);
             button(body_,"Тест изображения",432);
-        }else if(diagnosticTab_==1){
-            pagedResult(34,2);
-            auto* r=row(body_,26);button(r,"Начать обучение 20 клавиш",217,235);button(r,"Считать и далее",218,235);
-            auto* b=row(body_,26);button(b,"Назад на шаг",219,235);button(b,"Отмена",220,235);
-            auto* ir=row(body_,26);button(ir,"Обучить пульт — 17 кнопок",433,235);button(ir,"Отменить обучение пульта",434,235);
+        }else if(diagnosticTab_==1||diagnosticTab_==8){
+            auto* selector=row(body_,26);
+            currentMode(button(selector,"Клавиатура 5×4",421,235),diagnosticTab_==1);
+            currentMode(button(selector,"ИК-пульт",435,235),diagnosticTab_==8);
+            resultLabel_=smallLabel(body_,"—");lv_obj_set_size(resultLabel_,LV_PCT(100),64);
+            lv_label_set_long_mode(resultLabel_,LV_LABEL_LONG_DOT);
+            lv_obj_set_style_text_letter_space(resultLabel_,0,0);lv_obj_set_style_text_line_space(resultLabel_,0,0);
+            if(diagnosticTab_==1){
+                auto* r=row(body_,26);button(r,"Начать обучение 20 клавиш",217,235);button(r,"Считать и далее",218,235);
+                auto* b=row(body_,26);button(b,"Назад на шаг",219,235);button(b,"Отмена",220,235);
+            }else{
+                auto* ir=row(body_,26);button(ir,"Обучить пульт — 17 кнопок",433,235);button(ir,"Отменить обучение пульта",434,235);
+            }
         }else if(diagnosticTab_==5||diagnosticTab_==7){
             pagedResult(85,5);button(body_,diagnosticTab_==5?"Отчёт всех модулей":"Обновить отчёт",diagnosticTab_==5?428:429);
         }else pagedResult(112,6);
@@ -789,8 +821,14 @@ private:
         if(page_==5&&id==412){sub_=9;collectionConfig_=true;render();return;}
         if(page_==5&&sub_==9&&(id==413||id==414)){collectionConfig_=id==413;render();return;}
         if(page_==5&&sub_==6){
-            if(id>=420&&id<=426){diagnosticTab_=id-420;render();focusAction(427);return;}
-            if(id==427&&diagnosticTab_>=0){const int previous=diagnosticTab_;diagnosticTab_=-1;render();focusAction(420+(previous==7?5:previous));return;}
+            if((id>=420&&id<=426)||id==435){
+                const int next=id==435?8:id-420;
+                if(diagnosticTab_==next)return;
+                const bool switching=(diagnosticTab_==1||diagnosticTab_==8)&&(next==1||next==8);
+                if(switching&&diagQueuedAction_){set(pageStatus_,"Дождитесь отправки команды");return;}
+                diagnosticTab_=next;render();focusAction(switching?id:427);return;
+            }
+            if(id==427&&diagnosticTab_>=0){const int previous=diagnosticTab_;diagnosticTab_=-1;render();focusAction(previous==8?435:420+(previous==7?5:previous));return;}
             if(id==428&&diagnosticTab_==5){diagnosticTab_=7;render();focusAction(427);return;}
         }
         if(id==410||id==411){if(id==410){if(pageOffset_)--pageOffset_;}else if(pageOffset_<255)++pageOffset_;pageText();return;}
@@ -798,6 +836,8 @@ private:
         if(id>=320&&id<=323){rememberCalc();calcMode_=id-320;render();return;}
         hideKeyboard();
         if((id==200||id==201||id==202||id==222)&&(!formValid_||!session_.connected())){set(pageStatus_,"Нет актуальных настроек. Дождитесь связи.");return;}
+        if(id>=217&&id<=220&&!(page_==5&&sub_==6&&diagnosticTab_==1))return;
+        if(id>=433&&id<=434&&!(page_==5&&sub_==6&&diagnosticTab_==8))return;
         if(page_==5&&sub_==6&&diagnosticTab_>=0&&waiting_&&pendingRoute_==Route::diagnostics&&
             ((id>=217&&id<=220)||(id>=430&&id<=434))){
             if(!diagQueuedAction_)diagQueuedAction_=id;
@@ -834,7 +874,7 @@ private:
             case 213:send(Route::events,{{"after","0"}});break;
             case 429:if(page_==5&&sub_==6&&diagnosticTab_==7)diagReadDue_=true;break;
             case 430:case 431:case 432:case 433:case 434:{
-                if(page_!=5||sub_!=6||diagnosticTab_!=(id<433?0:1))break;
+                if(page_!=5||sub_!=6||diagnosticTab_!=(id<433?0:8))break;
                 static const char* commands[]={"sleep","wake","test","ir_start","ir_cancel"};
                 send(Route::diagnosticAction,{{"confirm","YES"},{"action",commands[id-430]}});break;
             }
@@ -889,7 +929,7 @@ private:
         if(pendingRoute_==Route::geometrySave&&calcMode_==3){geometryExpanded_=false;render();return;}
         if(pendingRoute_==Route::diagnosticAction||(pendingRoute_>=Route::keypadStart&&pendingRoute_<=Route::keypadCancel)){
             set(pageStatus_,body);diagReadDue_=true;
-            if(diagnosticTab_==1){pageContent_=body;pageOffset_=0;pageText();}
+            if(diagnosticTab_==1||diagnosticTab_==8){pageContent_=body;pageOffset_=0;pageText();}
             return;
         }
         if(pendingRoute_==Route::referenceEdit||pendingRoute_==Route::calibrationEdit){set(pageStatus_,body);return;}
