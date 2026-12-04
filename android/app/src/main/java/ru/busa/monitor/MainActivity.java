@@ -78,7 +78,7 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         preferences = getSharedPreferences("connection", MODE_PRIVATE);
-        remoteMode = !"local".equals(preferences.getString("mode", "cloud"));
+        remoteMode = "cloud".equals(preferences.getString("mode", "local"));
         try { address = DeviceAddress.normalize(preferences.getString("address", DeviceAddress.DEFAULT)); }
         catch (IllegalArgumentException error) { address = DeviceAddress.DEFAULT; }
         // Select local Wi-Fi before WebView creates its network stack.

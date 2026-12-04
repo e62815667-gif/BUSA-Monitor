@@ -96,7 +96,7 @@ try:
     adb('shell','am','force-stop','ru.busa.monitor')
     adb('shell','run-as','ru.busa.monitor','mkdir','-p','shared_prefs')
     # The emulator's actual host route, not adb reverse / loopback forwarding.
-    prefs=b'<?xml version="1.0" encoding="utf-8"?><map><string name="mode">local</string><string name="address">http://10.0.2.2:18080</string></map>'
+    prefs=b'<?xml version="1.0" encoding="utf-8"?><map><string name="address">http://10.0.2.2:18080</string></map>'
     adb('shell','run-as','ru.busa.monitor','tee','shared_prefs/connection.xml',data=prefs)
     (out/'local-start.txt').write_bytes(adb('shell','am','start','-W','-n','ru.busa.monitor/.MainActivity'))
     collect('local-start-screen.png','exec-out','screencap','-p')
