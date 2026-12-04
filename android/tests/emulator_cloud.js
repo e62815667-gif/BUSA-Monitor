@@ -35,6 +35,9 @@ function positive(){tapNode(nativeNodes().find(n=>n.includes('resource-id="andro
  try{
   await attach();
   assert(adb('shell','settings','get','global','wifi_on').toString().trim()==='0','Wi-Fi is not disabled');
+  const migrated=adb('shell','run-as','ru.busa.monitor','cat','shared_prefs/connection.xml').toString();
+  assert(migrated.includes('<string name="mode">cloud</string>'),'Legacy local preference must migrate to cloud');
+  assert(migrated.includes('http://10.0.2.2:18080'),'Migration must preserve the previous local address');
   // Configure the cloud through the real first-launch form, rather than
   // installing working credentials directly into private preferences.
   let controls;
@@ -76,6 +79,10 @@ function positive(){tapNode(nativeNodes().find(n=>n.includes('resource-id="andro
    assert.equal(await page.locator('#googleLed').evaluate(e=>e.classList.contains('googleOn')),false,state);
    fs.writeFileSync(out+'cloud-'+state+'.png',adb('exec-out','screencap','-p'));
   }
+  await restart('measured');await page.waitForFunction('typeof connected!=="undefined"&&connected&&!pollBusy');
+  await page.waitForFunction('document.querySelector("#homeCoolingRate")?.textContent==="72,0 л/ч"');
+  await restart('rejected');await page.waitForFunction('typeof connected!=="undefined"&&connected&&!pollBusy');
+  assert.equal(await page.locator('#homeCoolingRate').innerText(),'— л/ч');
   await restart('fresh');await page.waitForFunction('typeof connected!=="undefined"&&connected&&!pollBusy');
   assert.equal(await page.locator('#t0').innerText(),'26,4°C');
   await fetch('http://127.0.0.1:18080/__test/cloud?state=http_error');

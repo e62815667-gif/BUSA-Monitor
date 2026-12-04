@@ -62,6 +62,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 f=copy.deepcopy(fixture);f['device']='BUSA-1M-001'
                 state['cloud_tick']+=1;f['uptime_ms']=10000+state['cloud_tick']*30000
                 f['water']['total_l_estimate']=12+state['cloud_tick']
+                # Preserve the legacy cumulative-only contract exercised by the existing cache regression.
+                f['water'].pop('lpm',None)
+                if state['cloud']=='measured':f['water'].update(lpm=1.2,credible=True,volume_complete=True)
+                if state['cloud']=='rejected':f['water'].update(lpm=None,credible=False,volume_complete=False)
                 if state['cloud']=='malformed':f['temperatures']=[None]*4
                 at=int(time.time()*1000)-(180000 if state['cloud']=='stale' else 0)
                 packet={'ok':True,'latest':{'at':at,'telemetry':f},'history':[
@@ -93,10 +97,22 @@ server=Server(('127.0.0.1',18080),Handler)
 threading.Thread(target=server.serve_forever,daemon=True).start()
 try:
     adb('wait-for-device');cloud_contract();adb('install','-r',str(apk),timeout=90)
+    # A true clean install must start in cloud mode with Wi-Fi disabled, without a seeded mode.
+    adb('shell','pm','clear','ru.busa.monitor')
+    adb('shell','svc','wifi','disable');adb('shell','svc','data','enable')
+    adb('shell','am','start','-W','-n','ru.busa.monitor/.MainActivity')
+    until=time.monotonic()+15
+    while True:
+        pref=subprocess.run(['adb','shell','run-as','ru.busa.monitor','cat','shared_prefs/connection.xml'],capture_output=True)
+        if b'<string name="mode">cloud</string>' in pref.stdout and b'name="remote_default_v1" value="true"' in pref.stdout:break
+        if time.monotonic()>=until:raise AssertionError('Clean install did not select cloud')
+        time.sleep(.25)
+    print('PASS clean install defaults to remote monitoring with Wi-Fi disabled',flush=True)
     adb('shell','am','force-stop','ru.busa.monitor')
+    adb('shell','svc','wifi','enable')
     adb('shell','run-as','ru.busa.monitor','mkdir','-p','shared_prefs')
     # The emulator's actual host route, not adb reverse / loopback forwarding.
-    prefs=b'<?xml version="1.0" encoding="utf-8"?><map><string name="address">http://10.0.2.2:18080</string></map>'
+    prefs=b'<?xml version="1.0" encoding="utf-8"?><map><string name="mode">local</string><boolean name="remote_default_v1" value="true" /><string name="address">http://10.0.2.2:18080</string></map>'
     adb('shell','run-as','ru.busa.monitor','tee','shared_prefs/connection.xml',data=prefs)
     (out/'local-start.txt').write_bytes(adb('shell','am','start','-W','-n','ru.busa.monitor/.MainActivity'))
     collect('local-start-screen.png','exec-out','screencap','-p')
@@ -106,7 +122,7 @@ try:
     subprocess.run(['node',str(root/'android/tests/emulator_ui.js')],cwd=root,check=True,timeout=240)
     # Mobile-only internet route, with no Wi-Fi connection or local ESP32 API.
     adb('shell','am','force-stop','ru.busa.monitor')
-    prefs=b'<?xml version="1.0" encoding="utf-8"?><map><string name="mode">cloud</string></map>'
+    prefs=b'<?xml version="1.0" encoding="utf-8"?><map><string name="mode">local</string><string name="address">http://10.0.2.2:18080</string></map>'
     adb('shell','run-as','ru.busa.monitor','tee','shared_prefs/connection.xml',data=prefs)
     adb('shell','svc','wifi','disable');adb('shell','svc','data','enable')
     (out/'cloud-start.txt').write_bytes(adb('shell','am','start','-W','-n','ru.busa.monitor/.MainActivity'))

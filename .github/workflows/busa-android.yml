@@ -2,7 +2,7 @@ name: BUSA Android UI parity and APK build
 on:
   workflow_dispatch:
   push:
-    branches: [feat/busa-android-local-parity-20261204, feat/busa-android-ui16, fix/busa-android-release-20261116, feat/busa-cylinder-calculator-20261121, feat/busa-cylinder-geometry-persist-20261121, feat/busa-approved-home-motion-20261122, fix/busa-actual-hw1-20261125, fix/busa-ai1v-time1-20261126]
+    branches: [fix/busa-android-remote-default-20261204, feat/busa-android-local-parity-20261204, feat/busa-android-ui16, fix/busa-android-release-20261116, feat/busa-cylinder-calculator-20261121, feat/busa-cylinder-geometry-persist-20261121, feat/busa-approved-home-motion-20261122, fix/busa-actual-hw1-20261125, fix/busa-ai1v-time1-20261126]
     paths: ['android/**', 'ci/generate_android_assets.py', 'ci/generate_design.py', '.github/workflows/busa-android.yml', 'firmware/BUSA_1M_WIFI_3v_GOOGLE/BUSA_Main.h', 'calculator.js', 'calculator.css']
 permissions:
   contents: read
@@ -47,7 +47,7 @@ jobs:
             printf '%s' "$RELEASE_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/busa-release.jks"
             export BUSA_KEYSTORE_PASS="$RELEASE_PASSWORD"
             python3 android/build.py --keystore "$RUNNER_TEMP/busa-release.jks"
-            python3 -c 'from pathlib import Path; s=Path("android/out/APK_SIGNATURE.txt").read_text(); assert "Signer #1 certificate SHA-256 digest: 3e63affe2693ecb7c62cb96c2aa5d17c507f28ef1db3eeb030fe1674ee3e815b" in s, "Release signing certificate differs from the installed release"'
+            python3 -c 'from pathlib import Path; s=Path("android/out/APK_SIGNATURE.txt").read_text(); assert "Signer #1 certificate SHA-256 digest: 8b9809e169d6d2f62424f22a251d24927ad9ab4fd6e22a2b6ce171f635662581" in s, "Release signing certificate differs from the installed release"'
           elif [ -n "$RELEASE_KEYSTORE" ] || [ -n "$RELEASE_PASSWORD" ]; then
             echo 'Both Android signing secrets must be configured.' >&2
             exit 1

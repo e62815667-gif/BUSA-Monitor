@@ -6,7 +6,16 @@
  updateLiquidPanels=function(s){
   localLiquidPanels(s);
   const w=s?.water,at=s?.uptime_ms;
-  if(w?.seen_pulses!==true||!measured(w?.total_l_estimate)||!measured(at)){
+  // Prefer the actual device rate. A rejected or explicitly unavailable sample must not become an inferred zero.
+  if(w?.credible===false){
+   waterSample=null;waterRate=null;setMeasured('coolingLph',null);
+   get('homeCoolingRate').textContent='— л/ч';get('rigArtStage').classList.toggle('hasCooling',false);return;
+  }
+  if(w && Object.prototype.hasOwnProperty.call(w,'lpm')){
+   waterSample=null;waterRate=null;return;
+  }
+  // Legacy telemetry without lpm may derive an average only from complete cumulative readings.
+  if(w?.volume_complete===false||w?.seen_pulses!==true||!measured(w?.total_l_estimate)||!measured(at)){
    waterSample=null;waterRate=null;return;
   }
   if(!waterSample)waterRate=null;

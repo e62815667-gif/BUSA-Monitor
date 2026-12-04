@@ -18,3 +18,20 @@ box.updateLiquidPanels(sample(31000,1));assert.equal(get('homeCoolingRate').text
 box.updateLiquidPanels(null);assert.equal(get('homeCoolingRate').textContent,'— л/ч','Lost/stale connection must clear measurement');
 assert(!get('rigArtStage').classList.values.has('hasCooling'));
 console.log('PASS cloud adapter retains measured cooling across cached samples, updates on new samples, clears on reset/disconnect');
+
+const actual=(at,total,lpm,credible,complete=true)=>({uptime_ms:at,water:{seen_pulses:true,total_l_estimate:total,lpm,credible,volume_complete:complete,calibrated:true}});
+box.updateLiquidPanels(actual(10000,1,1.2,true));
+assert.equal(get('homeCoolingRate').textContent,'72,0 л/ч','Current measured flow wins over cumulative estimates');
+box.updateLiquidPanels(actual(40000,2,null,false,false));
+assert.equal(get('homeCoolingRate').textContent,'— л/ч','Rejected live flow is unavailable, not zero');
+assert(!get('rigArtStage').classList.values.has('hasCooling'));
+box.updateLiquidPanels(actual(70000,2,null,true));
+assert.equal(get('homeCoolingRate').textContent,'— л/ч','Explicit null flow is unavailable');
+box.updateLiquidPanels(actual(100000,2,0,true));
+assert.equal(get('homeCoolingRate').textContent,'0,0 л/ч','A valid measured zero is retained');
+box.updateLiquidPanels(actual(130000,3,1.2,false));
+assert.equal(get('homeCoolingRate').textContent,'— л/ч','A numeric but rejected flow cannot be presented as valid');
+box.updateLiquidPanels({...sample(160000,4),water:{...sample(160000,4).water,volume_complete:false}});
+box.updateLiquidPanels({...sample(190000,5),water:{...sample(190000,5).water,volume_complete:false}});
+assert.equal(get('homeCoolingRate').textContent,'— л/ч','Incomplete legacy volume cannot create an inferred flow');
+console.log('PASS remote cooling preserves actual measured rate and unavailable/rejected/incomplete states');
