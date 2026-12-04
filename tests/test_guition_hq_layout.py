@@ -29,7 +29,12 @@ expected=['Экран','Клавиатура','Реле','Датчики','Wi-Fi
 web=(root/'firmware/BUSA_1M_WIFI_3v_GOOGLE/BUSA_Main.h').read_text()
 assert re.findall(r'data-diag-btn="[^"]+"[^>]*>([^<]+)<',web)==expected
 assert re.search(r'static const char\* tabs\[\]=\{([^}]+)\}',diag).group(1).replace('"','').split(',')==expected
-assert 'button(r,tabs[i],420+i,156)' in diag and 'button(body_,tabs[6],426)' in diag
+assert 'button(r,tabs[i],420+i,156)' in diag and 'button(r,tabs[6],426,235)' in diag
+assert 'button(r,"ИК-пульт",435,235)' in diag
+learning=diag[diag.index('}else if(diagnosticTab_==1||diagnosticTab_==8)'):diag.index('}else if(diagnosticTab_==5||diagnosticTab_==7)')]
+assert 'pagedResult' not in learning and 'Предыдущая' not in learning and 'Следующая' not in learning
+assert 'currentMode(button(selector,"Клавиатура 5×4",421,235)' in learning
+assert 'currentMode(button(selector,"ИК-пульт",435,235)' in learning
 assert 'pagedResult' in diag and 'if(sub_==6){diagnosticView();return;}' in u
 assert 'lv_keyboard_set_textarea(self->keyboard_,self->touchEditor_)' in u
 assert 'lv_obj_set_height(self->body_,HEIGHT-TOP-128)' not in u
